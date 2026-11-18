@@ -328,6 +328,9 @@ test("native Ark task body passes through with explicit resolution", () => {
   assert.deepEqual(extractUsage(driver(intent.requestBody, { model: body.model, upstreamModel: body.model })), { tokens: estimateTokens(35, "720p"), resolution: "720p", video_input: "video" });
   assert.throws(() => native.createTask({ body: { kind: "json", value: Object.assign({}, body, { callback_url: "https://x" }) } }), /callback_url/);
   assert.throws(() => native.createTask({ body: { kind: "json", value: { model: "m", content: [] } } }), /content is required/);
+  const noDur = Object.assign({}, body); delete noDur.duration;
+  const i2 = native.createTask(deepFreeze({ body: { kind: "json", value: noDur } }));
+  assert.equal(buildSubmitRequest(driver(i2.requestBody, { model: body.model, upstreamModel: body.model })).body.duration, -1, "input video without duration sends -1");
 });
 
 test("video task lifecycle", () => {

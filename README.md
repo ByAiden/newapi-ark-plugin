@@ -91,7 +91,7 @@ OpenAI fields: `prompt`, `seconds` (or `duration`; `-1` lets the model choose), 
 | `doubao-seedance-2-0-260128` | 480p, 720p, 1080p, 4k | 4 to 15, or -1 |
 | `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` | 480p, 720p | 4 to 15, or -1 |
 
-- The resolution is always sent (720p when the request names none) so the reservation matches what Ark renders. A request without a duration sends 5 seconds; -1 reserves the longest duration. Reference video requests reserve additional input seconds and settle on actual usage.
+- The resolution is always sent (720p when the request names none) so the reservation matches what Ark renders. A request without a duration sends 5 seconds, or -1 when it carries an input video (Ark may treat it as a video edit, which only accepts -1); -1 reserves the longest duration. Reference video requests reserve additional input seconds and settle on actual usage.
 - Downloads go through `GET /v1/videos/{id}/content`; Ark's links are signed and expire after 24 hours.
 
 ## Billing

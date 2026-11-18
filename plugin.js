@@ -27,7 +27,7 @@ export const meta = {
   "apiVersion": 1,
   "key": "byaiden_ark",
   "name": { "en": "Volcengine Ark", "zh": "火山方舟" },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": {
     "en": "Volcengine Ark text, embedding, Seedream image and Seedance video models on one channel",
@@ -864,7 +864,7 @@ export function buildSubmitRequest(ctx) {
     const sent = Object.assign({}, req.vendorBody, { model: ctx.upstreamModel || req.vendorBody.model });
     sent.content = rewriteDraftTaskContent(sent.content, ctx.originTasks);
     if (sent.resolution === undefined) sent.resolution = resolution;
-    if (sent.duration === undefined) sent.duration = 5;
+    if (sent.duration === undefined) sent.duration = hasVideo(sent.content) ? -1 : 5;
     validateVideo(sent, videoProfile(ctx));
     return { url: mediaRoot(ctx) + "/api/v3/contents/generations/tasks", method: "POST", headers: jsonHeaders(ctx), body: sent, action: videoAction(sent.content), rewriteModel: sent.model };
   }
@@ -883,7 +883,8 @@ export function buildSubmitRequest(ctx) {
   }
   const seconds = Number.parseInt(trimmed(req.seconds), 10);
   if (seconds > 0 || seconds === -1) body.duration = seconds;
-  if (body.duration === undefined) body.duration = 5;
+  // With an input video Ark may treat the task as an edit, which only takes -1.
+  if (body.duration === undefined) body.duration = hasVideo(body.content) ? -1 : 5;
   body.resolution = resolution;
   body.model = ctx.upstreamModel || body.model;
   validateVideo(body, videoProfile(ctx));
