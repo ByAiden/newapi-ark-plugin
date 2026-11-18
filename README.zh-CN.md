@@ -1,0 +1,160 @@
+---
+locale: zh-CN
+---
+
+# 火山方舟
+
+[English](README.md) | **简体中文**
+
+用一个 new-api 渠道和一个方舟 API Key 接入火山方舟（Volcengine Ark）的文本、向量、Seedream 图片和 Seedance 视频模型。
+
+- 文本：OpenAI Chat Completions、OpenAI Responses 和 Claude Messages，原样透传，支持流式。
+- 向量：OpenAI Embeddings，走方舟多模态向量模型（文本，以及方舟的图片、视频输入对象）。
+- 图片：OpenAI 图片接口（生成与编辑）和方舟原生图片接口，支持 Seedream 5.5、5.0 pro、5.0 flash 和 4.0。
+- 视频：OpenAI 视频接口和方舟原生任务接口，支持 Seedance 2.5、2.5 flash、2.0、2.0 fast 和 2.0 mini。
+
+需要 new-api v1.0.0-rc.50 或更高版本（支持 provider 插件与 usage profiles）。插件 key 为 `byaiden_ark`。
+
+## 渠道设置
+
+1. 安装插件后，新建一个类型为“任务插件”的渠道并绑定本插件。选择插件后，渠道模型列表会填入下方全部模型。
+2. Key：方舟控制台“API Key 管理”中的方舟 API Key。
+3. Base URL：留空即使用北京地域的方舟 API（`https://ark.cn-beijing.volces.com`），使用以下默认路径：
+
+| 接口 | 方舟路径 |
+| --- | --- |
+| Chat Completions | `/api/v3/chat/completions` |
+| Responses | `/api/v3/responses` |
+| Claude Messages | `/api/compatible/v1/messages` |
+| Embeddings | `/api/v3/embeddings/multimodal` |
+| 模型列表 | `/api/v3/models` |
+| 图片 | `/api/v3/images/generations` |
+| 视频 | `/api/v3/contents/generations/tasks` |
+
+   带路径的 Base URL（例如 `https://ark-proxy.example.com/ark`）会作为文本接口的 API 前缀：Chat Completions 和 Responses 发往 `PREFIX/v3/...`，Claude Messages 发往 `PREFIX/v1/messages`，Embeddings 发往 `PREFIX/v3/embeddings/multimodal`，模型列表取自 `PREFIX/v3/models`。此时文本请求绝不会回落到默认路径。图片和视频始终使用上表的默认路径（Base URL 的主机）。默认 API 只填主机地址，不要追加 `/api/v3`。
+4. 获取模型列表：默认地址下，渠道列出方舟为该 Key 返回的文本与向量模型，再加上本插件的全部图片和视频模型；带路径的 Base URL 则列出该地址返回的模型。默认地址过滤已知的不支持模态；带路径的地址保留上游目录，管理员应只保留该入口可用的模型。
+5. 其他文本模型：文本接口透传任意模型名，可把任意方舟 Model ID 或接入点 ID（`ep-...`）加到渠道，或者在模型映射中把自定义名称映射过去（`{"my-model": "doubao-seed-2-1-pro-260915"}`）。图片和视频请求必须使用下方的图片或视频模型，或映射到它们的名称。
+6. 设置价格（见“计费”）。渠道测试会发送一条对话请求，请选择文本模型测试。
+
+内置的 `doubao` 插件在内置火山引擎渠道类型上提供同样的 Seedance 和 Seedream 模型。两者可以同时安装，请求选中哪个渠道就由哪个插件处理。
+
+## 模型与接口
+
+| 类别 | 模型 |
+| --- | --- |
+| 文本 | `doubao-seed-evolving`、`doubao-seed-2-1-pro-260915`、`doubao-seed-2-1-lite-260915`、`doubao-seed-2-1-turbo-260628`、`doubao-seed-2-0-lite-260428`、`doubao-seed-2-0-mini-260428`、`doubao-seed-character-260628`、`deepseek-v4-1-flash-261017`、`deepseek-v4-1-flash-economy-261017`、`deepseek-v4-pro-ga-260813`、`deepseek-v4-flash-ga-260731`、`glm-5-3-flash-260828`、`glm-5-2-260617`、`kimi-k3-1-pro-261024`，以及按名称加入的其他文本模型 |
+| 向量 | `doubao-embedding-vision-251215` |
+| 图片 | `doubao-seedream-5-5-261028`、`doubao-seedream-5-0-pro-260628`、`doubao-seedream-5-0-flash-260915`、`doubao-seedream-4-0-20260415` |
+| 视频 | `doubao-seedance-2-5-260628`、`doubao-seedance-2-5-flash-261115`、`doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`、`doubao-seedance-2-0-mini-260615` |
+
+| 接口 | 模型 |
+| --- | --- |
+| `POST /v1/chat/completions`、`POST /v1/responses`、`POST /v1/messages` | 文本 |
+| `POST /v1/embeddings` | 向量 |
+| `POST /v1/images/generations`、`POST /v1/images/edits` | 图片 |
+| `POST /api/v3/images/generations`（方舟原生请求体，可流式） | 图片 |
+| `POST /v1/videos`、`GET /v1/videos/{id}`、`GET /v1/videos/{id}/content` | 视频 |
+| `POST /api/v3/contents/generations/tasks`、`GET /api/v3/contents/generations/tasks/{id}`（方舟原生请求体） | 视频 |
+
+方舟原生路径也在 `/byaiden_ark/...` 下提供，只接受 `Authorization: Bearer` 形式的网关令牌。
+
+文本请求原样发给方舟：`thinking`、`reasoning_effort`、Claude `thinking` 等厂商参数照原样传递，new-api 按方舟返回的用量计费。
+
+### 向量
+
+`input` 可以是字符串、字符串数组（最多 33 个，每个一次方舟请求、得到一个向量），或方舟输入对象数组（`{"type": "text", "text": ...}`、`{"type": "image_url", "image_url": {"url": ...}}`、`{"type": "video_url", ...}`，方舟合成为一个向量）。还支持 `encoding_format`（`float` 或 `base64`）、`dimensions`（1024 或 2048），以及方舟的 `instructions`、`sparse_embedding`、`multi_embedding`。不支持 token 数组。
+
+### 图片
+
+OpenAI 字段：`prompt`、`image`（URL 或 `data:image/...;base64` URL；编辑接口支持 multipart 上传）、`size`、`response_format`，以及模型支持的方舟字段 `seed`、`guidance_scale`、`watermark`、`optimize_prompt`、`optimize_prompt_options`、`sequential_image_generation(_options)`、`output_format`、`background`、`layer_decomposition(_options)`、`tools`。
+
+| 模型 | 尺寸 | 参考图 | 其他 |
+| --- | --- | --- | --- |
+| `doubao-seedream-5-5-261028` | `1K`、`1.5K`、`2K`，或 0.92M 到 4.62M 像素 | 最多 10 张 | 图层拆分、`output_format`、`background`（`auto` 透明背景） |
+| `doubao-seedream-5-0-pro-260628` | 同上 | 最多 10 张 | 图层拆分、`output_format`、`background`、快速提示词模式 |
+| `doubao-seedream-5-0-flash-260915` | 同上 | 最多 10 张 | 图层拆分、`output_format`、`background` |
+| `doubao-seedream-4-0-20260415` | `1K`、`2K`、`4K`，或 0.92M 到 16.7M 像素 | 最多 14 张 | 组图（`sequential_image_generation`）、快速提示词模式 |
+
+- `n` 必须为 1：多张图片通过组图或图层拆分生成。`/v1/images` 不支持遮罩和流式；方舟原生路径支持 `stream: true` 并转发方舟的图片事件。
+- 网关返回方舟的图片链接，`response_format: b64_json` 时返回 base64。
+
+### 视频
+
+OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时长）、`size` 或 `resolution`（`480p`、`720p`、`1080p`、`4k`）、`ratio`、`image` / `images` / `input_reference`（URL，作为参考图发送）、`generate_audio`、`watermark`、`seed`、`return_last_frame`。`metadata` 可放受支持的方舟生成字段，`metadata.content` 可放参考视频与音频。暂不支持样片复用与视频编辑任务。
+
+| 模型 | 分辨率 | 时长（秒） |
+| --- | --- | --- |
+| `doubao-seedance-2-5-260628` | 480p、720p、1080p、4k | 4 到 30，或 -1 |
+| `doubao-seedance-2-5-flash-261115` | 480p、720p | 4 到 30，或 -1 |
+| `doubao-seedance-2-0-260128` | 480p、720p、1080p、4k | 4 到 15，或 -1 |
+| `doubao-seedance-2-0-fast-260128`、`doubao-seedance-2-0-mini-260615` | 480p、720p | 4 到 15，或 -1 |
+
+- 分辨率总是显式发送（请求未指定时为 720p），使预扣与方舟实际生成一致。未指定时长时显式发送 5 秒；-1 按模型最长时长预扣，含参考视频时额外预扣输入时长，完成后按实际用量结算。
+- 通过 `GET /v1/videos/{id}/content` 下载；方舟链接带签名，24 小时后失效。
+
+## 计费
+
+下列表达式使用方舟中国大陆在线推理刊例价，并把人民币数字直接写入，适用于 1 元人民币售 1 美元额度的站点。若站点按真实美元计费，请把表达式除以汇率（例如 `/ 7`）。按需乘以利润系数。
+
+文本和向量：与普通 OpenAI 兼容渠道一样定价（模型倍率与补全倍率，或基于 `p`、`c` 的表达式），new-api 按方舟返回的 token 计费，流式同样适用。刊例价（元/百万 token，输入 / 缓存命中 / 输出）：Seed Evolving 与 Seed 2.1 pro 6 / 1.2 / 30；Seed 2.1 lite 0.8 / 0.16 / 2.7；Seed 2.1 turbo 3 / 0.6 / 15；Seed 2.0 lite 0.6 / 0.12 / 3.6，Seed 2.0 mini 0.2 / 0.04 / 2（输入 32K 以内，更长输入单价更高）；Seed character 0.8 / 0.16 / 2；DeepSeek V4.1 flash 空闲时段 1 / 0.02 / 4、高峰时段 2 / 0.04 / 8（北京时间工作日 09:00–12:00、14:00–18:00），经济版 0.8 / 0.016 / 3.2 与 1.6 / 0.032 / 6.4；DeepSeek V4 pro 9 / 0.3 / 27；DeepSeek V4 flash 3 / 0.1 / 9；GLM-5.3 flash 0.8 / 0.23 / 2.8；GLM-5.2 8 / 2 / 28；Kimi K3.1 pro 13 / 1.3 / 68；向量模型文本输入 0.7（图片输入 1.8）。
+
+图片和视频按任务计费。图片：`images_up_to_1_5k` 与 `images_above_1_5k`（交付图片中不超过 / 超过 2.61M 像素的张数）、`input_images`、`layer_decomposition`。视频：`tokens`（方舟计费 token）、`resolution`、`video_input`（请求含参考视频时为 `video`）。提交时按估算预扣，完成后按方舟返回的数据结算（图片用 `data[].size` 与 `usage.input_images`，视频用 `usage.completion_tokens`）。请使用表达式计费模式：
+
+| 模型 | 表达式（人民币刊例价数字） |
+| --- | --- |
+| `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("input_images") * 0.05)` |
+| `doubao-seedream-5-0-pro-260628` | `tier("base", (u("layer_decomposition") ? u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3 : u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6) + max(u("input_images") - 1, 0) * 0.02)` |
+| `doubao-seedream-5-0-flash-260915` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.12)` |
+| `doubao-seedream-4-0-20260415` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.2)` |
+| `doubao-seedance-2-5-260628` | `tier("base", u("tokens") * (u("resolution") == "4k" ? (u("video_input") == "video" ? 19 : 31) : u("resolution") == "1080p" ? (u("video_input") == "video" ? 46 : 77) : (u("video_input") == "video" ? 42 : 70)) / 1000000)` |
+| `doubao-seedance-2-5-flash-261115` | `tier("base", u("tokens") * (u("video_input") == "video" ? 28 : 46) / 1000000)` |
+| `doubao-seedance-2-0-260128` | `tier("base", u("tokens") * (u("resolution") == "4k" ? (u("video_input") == "video" ? 16 : 26) : u("resolution") == "1080p" ? (u("video_input") == "video" ? 31 : 51) : (u("video_input") == "video" ? 28 : 46)) / 1000000)` |
+| `doubao-seedance-2-0-fast-260128` | `tier("base", u("tokens") * (u("video_input") == "video" ? 22 : 37) / 1000000)` |
+| `doubao-seedance-2-0-mini-260615` | `tier("base", u("tokens") * (u("video_input") == "video" ? 14 : 23) / 1000000)` |
+
+Seedream 5.0 pro 从第 2 张参考图起收费；Seedream 5.0 flash 和 4.0 不收参考图费用。方舟按（输入视频秒数 + 输出秒数）× 宽 × 高 × 24 / 1024 计算 Seedance token，输入含视频时有最低用量；Seedance 2.0 mini 生成 5 秒 480p 16:9 视频约 1.16 元。
+
+## 示例
+
+```bash
+curl https://your-gateway.example/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "doubao-seed-2-1-lite-260915", "messages": [{"role": "user", "content": "你好"}], "stream": true}'
+```
+
+```bash
+curl https://your-gateway.example/v1/images/generations \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "doubao-seedream-5-0-flash-260915", "prompt": "窗台上的橘猫，线描", "size": "1K"}'
+```
+
+```bash
+curl https://your-gateway.example/v1/videos \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "doubao-seedance-2-0-mini-260615", "prompt": "纸船在池塘上漂", "seconds": "4", "resolution": "480p", "ratio": "16:9"}'
+```
+
+轮询 `GET /v1/videos/TASK_ID` 直到 `status` 为 `completed`，再下载 `GET /v1/videos/TASK_ID/content`。
+
+## 经由另一个 New API 网关
+
+外层网关转发到持有方舟渠道的中间网关时，两边都安装本插件：
+
+- 中间网关：按“渠道设置”建任务插件渠道，并设置自己的任务价格。
+- 外层网关：新建 **New API** 渠道（类型 60），Base URL 填中间网关地址，Key 填中间网关的令牌，并在“上游任务插件”中选择本插件。把图片和视频模型加到渠道。
+
+外层插件把图片和视频任务发到中间网关 `/byaiden_ark/...` 下的方舟路由（使用令牌，不需要方舟 Key），并在 `/byaiden_ark/api/v3/contents/generations/tasks/{id}` 轮询。中间网关的回复保留方舟的 `usage` 和图片尺寸，外层网关按同样的数据预扣与结算，可直接用上面的表达式加上自己的利润定价。视频下载使用中间网关的 `/v1/tasks/{id}/artifacts/video/content`（带令牌）；图片链接是方舟自己的。文本和向量作为普通请求经 New API 渠道转发。
+
+## 限制
+
+- 不提供：3D 生成、智能路由、仅翻译模型、批量推理、方舟文件与上下文缓存接口，以及 Responses 子接口（`GET` / `DELETE /v1/responses/{id}`）。
+- 不包含：方舟已下线或即将下线的模型（Seedance 1.0 pro 与 pro fast、Seedance 1.0 lite、Seedream 4.5、Seedream 5.0 lite、Seedream 4.0 250828、Seed 2.0 pro / lite / mini 260215、Seed 2.0 code preview、DeepSeek V4 pro 260425、纯文本向量模型）。在方舟正式下线前，这些名称仍可通过文本接口透传。
+- 图片生成不是幂等的：客户端重试会重新生成并再次计费。网关最长等待 `TASK_PLUGIN_PROTOCOL_TIMEOUT_SECONDS`（默认 600 秒）。
+- 方舟结果链接 24 小时后失效，请及时下载。
+- 方舟拒绝的请求、失败的图片或视频任务不计费。视频任务提交时预扣，完成后结算。
+- `callback_url`、遮罩和类型错误的字段会直接报错，而不是静默丢弃。
+
+参考文档：[Models](https://ark.volcengine.com/region:cn-beijing/docs/model-list) · [Pricing](https://ark.volcengine.com/region:cn-beijing/docs/model-pricing) · [Retirements](https://ark.volcengine.com/region:cn-beijing/docs/model-deprecation-notice)

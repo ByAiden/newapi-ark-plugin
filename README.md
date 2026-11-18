@@ -1,0 +1,162 @@
+---
+locale: en
+translations:
+  zh-CN: README.zh-CN.md
+---
+
+# Volcengine Ark
+
+**English** | [简体中文](README.zh-CN.md)
+
+Serves Volcengine Ark (火山方舟) text, embedding, Seedream image and Seedance video models from ONE new-api channel with an Ark API key.
+
+- Text: OpenAI chat completions, OpenAI Responses and Claude Messages, passed through unchanged, streaming included.
+- Embeddings: OpenAI embeddings on Ark's multimodal embedding model (text, and Ark's image or video input objects).
+- Images: OpenAI images (generations and edits) and Ark's own image endpoint, for Seedream 5.5, 5.0 pro, 5.0 flash and 4.0.
+- Video: OpenAI videos and Ark's own task endpoints, for Seedance 2.5, 2.5 flash, 2.0, 2.0 fast and 2.0 mini.
+
+Requires new-api v1.0.0-rc.50 or later (provider plugins with usage profiles). The plugin key is `byaiden_ark`.
+
+## Channel setup
+
+1. Install the plugin, then add ONE channel of type Task Plugin and bind it to this plugin. Selecting the plugin fills the channel model list with every model below.
+2. Key: an Ark API key from the Ark console (API Key management).
+3. Base URL: leave it empty for the Ark API in Beijing (`https://ark.cn-beijing.volces.com`). The default paths are used:
+
+| Endpoint | Ark path |
+| --- | --- |
+| Chat completions | `/api/v3/chat/completions` |
+| Responses | `/api/v3/responses` |
+| Claude Messages | `/api/compatible/v1/messages` |
+| Embeddings | `/api/v3/embeddings/multimodal` |
+| Model list | `/api/v3/models` |
+| Images | `/api/v3/images/generations` |
+| Video | `/api/v3/contents/generations/tasks` |
+
+   A Base URL with a path, for example `https://ark-proxy.example.com/ark`, is used as the API prefix of the text endpoints: chat completions and Responses go to `PREFIX/v3/...`, Claude Messages to `PREFIX/v1/messages`, embeddings to `PREFIX/v3/embeddings/multimodal` and the model list to `PREFIX/v3/models`. Text requests then never fall back to the default paths. Images and video always use the default paths above at the Base URL host. Enter only the host for the default API; do not append `/api/v3`.
+4. Fetch models: on the default address the channel lists the text and embedding models Ark returns for your key plus every image and video model of this plugin; with a prefixed Base URL it lists what that address returns. On the default address, known unsupported modalities are left out. A prefixed address preserves the upstream catalog, so administrators should keep only the models their endpoint serves.
+5. Other text models: the text endpoints pass any model name through, so add any Ark model ID or endpoint ID (`ep-...`) to the channel, or publish your own name and map it in the model mapping (`{"my-model": "doubao-seed-2-1-pro-260915"}`). Image and video requests must use one of the image or video models below, or a name mapped to one.
+6. Set prices (see Billing). The channel test sends a chat request; pick a text model for it.
+
+The built-in `doubao` plugin serves the same Seedance and Seedream models on the built-in Volcengine channel types. Both can be installed; the channel chosen for a request decides which plugin runs it.
+
+## Models and endpoints
+
+| Kind | Models |
+| --- | --- |
+| Text | `doubao-seed-evolving`, `doubao-seed-2-1-pro-260915`, `doubao-seed-2-1-lite-260915`, `doubao-seed-2-1-turbo-260628`, `doubao-seed-2-0-lite-260428`, `doubao-seed-2-0-mini-260428`, `doubao-seed-character-260628`, `deepseek-v4-1-flash-261017`, `deepseek-v4-1-flash-economy-261017`, `deepseek-v4-pro-ga-260813`, `deepseek-v4-flash-ga-260731`, `glm-5-3-flash-260828`, `glm-5-2-260617`, `kimi-k3-1-pro-261024`, and any other text model added by name |
+| Embeddings | `doubao-embedding-vision-251215` |
+| Images | `doubao-seedream-5-5-261028`, `doubao-seedream-5-0-pro-260628`, `doubao-seedream-5-0-flash-260915`, `doubao-seedream-4-0-20260415` |
+| Video | `doubao-seedance-2-5-260628`, `doubao-seedance-2-5-flash-261115`, `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` |
+
+| Endpoint | Models |
+| --- | --- |
+| `POST /v1/chat/completions`, `POST /v1/responses`, `POST /v1/messages` | text |
+| `POST /v1/embeddings` | embeddings |
+| `POST /v1/images/generations`, `POST /v1/images/edits` | images |
+| `POST /api/v3/images/generations` (Ark body, streaming allowed) | images |
+| `POST /v1/videos`, `GET /v1/videos/{id}`, `GET /v1/videos/{id}/content` | video |
+| `POST /api/v3/contents/generations/tasks`, `GET /api/v3/contents/generations/tasks/{id}` (Ark body) | video |
+
+The Ark paths are also served under `/byaiden_ark/...` and accept the gateway token as `Authorization: Bearer` only.
+
+Text requests reach Ark unchanged: vendor options such as `thinking`, `reasoning_effort` or Claude `thinking` pass as sent, and new-api bills the usage Ark reports.
+
+### Embeddings
+
+`input` is a string, a list of strings (up to 33, one Ark request each, one vector each), or a list of Ark input objects (`{"type": "text", "text": ...}`, `{"type": "image_url", "image_url": {"url": ...}}`, `{"type": "video_url", ...}`) that Ark turns into ONE vector. Also `encoding_format` (`float` or `base64`), `dimensions` (1024 or 2048), and Ark's `instructions`, `sparse_embedding` and `multi_embedding`. Token arrays are rejected.
+
+### Images
+
+OpenAI fields: `prompt`, `image` (URLs or `data:image/...;base64` URLs; multipart uploads on edits), `size`, `response_format`, plus Ark's `seed`, `guidance_scale`, `watermark`, `optimize_prompt`, `optimize_prompt_options`, `sequential_image_generation(_options)`, `output_format`, `background`, `layer_decomposition(_options)` and `tools` where the model takes them.
+
+| Model | Sizes | Reference images | Extras |
+| --- | --- | --- | --- |
+| `doubao-seedream-5-5-261028` | `1K`, `1.5K`, `2K`, or 0.92 to 4.62 MP | up to 10 | layers, `output_format`, `background` (`auto` for transparency) |
+| `doubao-seedream-5-0-pro-260628` | as above | up to 10 | layers, `output_format`, `background`, fast prompt mode |
+| `doubao-seedream-5-0-flash-260915` | as above | up to 10 | layers, `output_format`, `background` |
+| `doubao-seedream-4-0-20260415` | `1K`, `2K`, `4K`, or 0.92 to 16.7 MP | up to 14 | group images (`sequential_image_generation`), fast prompt mode |
+
+- `n` must be 1: several images come from group generation or layer decomposition. Masks and streaming on `/v1/images` are rejected; the Ark path takes `stream: true` and forwards Ark's image events.
+- The gateway returns Ark's image links, or base64 with `response_format: b64_json`.
+
+### Video
+
+OpenAI fields: `prompt`, `seconds` (or `duration`; `-1` lets the model choose), `size` or `resolution` (`480p`, `720p`, `1080p`, `4k`), `ratio`, `image` / `images` / `input_reference` (URLs, sent as reference images), `generate_audio`, `watermark`, `seed`, `return_last_frame`. `metadata` takes the documented generation fields; `metadata.content` takes reference video and audio items. Draft reuse and video editing tasks are not supported.
+
+| Model | Resolutions | Seconds |
+| --- | --- | --- |
+| `doubao-seedance-2-5-260628` | 480p, 720p, 1080p, 4k | 4 to 30, or -1 |
+| `doubao-seedance-2-5-flash-261115` | 480p, 720p | 4 to 30, or -1 |
+| `doubao-seedance-2-0-260128` | 480p, 720p, 1080p, 4k | 4 to 15, or -1 |
+| `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` | 480p, 720p | 4 to 15, or -1 |
+
+- The resolution is always sent (720p when the request names none) so the reservation matches what Ark renders. A request without a duration sends 5 seconds; -1 reserves the longest duration. Reference video requests reserve additional input seconds and settle on actual usage.
+- Downloads go through `GET /v1/videos/{id}/content`; Ark's links are signed and expire after 24 hours.
+
+## Billing
+
+The expressions below use the Ark list prices (online inference, mainland China) as plain CNY numbers, for sites that sell 1 USD of quota for 1 CNY. If your site bills in real USD, divide each expression by your rate (for example `/ 7`). Multiply by your margin as needed.
+
+Text and embeddings: price the models as on any OpenAI-compatible channel (model ratio and completion ratio, or an expression on `p` and `c`). new-api bills the tokens Ark reports, streams included. List prices in CNY per million tokens (input / cache hit / output): Seed Evolving and Seed 2.1 pro 6 / 1.2 / 30; Seed 2.1 lite 0.8 / 0.16 / 2.7; Seed 2.1 turbo 3 / 0.6 / 15; Seed 2.0 lite 0.6 / 0.12 / 3.6 and Seed 2.0 mini 0.2 / 0.04 / 2 (inputs up to 32K; longer inputs cost more); Seed character 0.8 / 0.16 / 2; DeepSeek V4.1 flash 1 / 0.02 / 4 off-peak and 2 / 0.04 / 8 at peak (weekdays 09:00 to 12:00 and 14:00 to 18:00 Beijing time), economy 0.8 / 0.016 / 3.2 and 1.6 / 0.032 / 6.4; DeepSeek V4 pro 9 / 0.3 / 27; DeepSeek V4 flash 3 / 0.1 / 9; GLM-5.3 flash 0.8 / 0.23 / 2.8; GLM-5.2 8 / 2 / 28; Kimi K3.1 pro 13 / 1.3 / 68; embedding vision 0.7 per million text tokens (1.8 for image tokens).
+
+Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_above_1_5k` (delivered images at or below / above 2.61 megapixels), `input_images` and `layer_decomposition`. Video: `tokens` (Ark's billing tokens), `resolution` and `video_input` (`video` when the request has a reference video). The submission reserves an estimate and settles on what Ark reports (`data[].size` and `usage.input_images` for images, `usage.completion_tokens` for video). Use the expression billing mode:
+
+| Model | Expression (CNY list price numbers) |
+| --- | --- |
+| `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("input_images") * 0.05)` |
+| `doubao-seedream-5-0-pro-260628` | `tier("base", (u("layer_decomposition") ? u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3 : u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6) + max(u("input_images") - 1, 0) * 0.02)` |
+| `doubao-seedream-5-0-flash-260915` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.12)` |
+| `doubao-seedream-4-0-20260415` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.2)` |
+| `doubao-seedance-2-5-260628` | `tier("base", u("tokens") * (u("resolution") == "4k" ? (u("video_input") == "video" ? 19 : 31) : u("resolution") == "1080p" ? (u("video_input") == "video" ? 46 : 77) : (u("video_input") == "video" ? 42 : 70)) / 1000000)` |
+| `doubao-seedance-2-5-flash-261115` | `tier("base", u("tokens") * (u("video_input") == "video" ? 28 : 46) / 1000000)` |
+| `doubao-seedance-2-0-260128` | `tier("base", u("tokens") * (u("resolution") == "4k" ? (u("video_input") == "video" ? 16 : 26) : u("resolution") == "1080p" ? (u("video_input") == "video" ? 31 : 51) : (u("video_input") == "video" ? 28 : 46)) / 1000000)` |
+| `doubao-seedance-2-0-fast-260128` | `tier("base", u("tokens") * (u("video_input") == "video" ? 22 : 37) / 1000000)` |
+| `doubao-seedance-2-0-mini-260615` | `tier("base", u("tokens") * (u("video_input") == "video" ? 14 : 23) / 1000000)` |
+
+Seedream 5.0 pro charges reference images from the second one; Seedream 5.0 flash and 4.0 do not charge reference images. Ark bills Seedance tokens as (input video seconds + output seconds) × width × height × 24 / 1024, with a minimum when the input has a video; a 5-second 480p 16:9 video on Seedance 2.0 mini is about CNY 1.16.
+
+## Example
+
+```bash
+curl https://your-gateway.example/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "doubao-seed-2-1-lite-260915", "messages": [{"role": "user", "content": "Hello"}], "stream": true}'
+```
+
+```bash
+curl https://your-gateway.example/v1/images/generations \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "doubao-seedream-5-0-flash-260915", "prompt": "An orange cat on a windowsill, line drawing", "size": "1K"}'
+```
+
+```bash
+curl https://your-gateway.example/v1/videos \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "doubao-seedance-2-0-mini-260615", "prompt": "A paper boat drifting on a pond", "seconds": "4", "resolution": "480p", "ratio": "16:9"}'
+```
+
+Poll `GET /v1/videos/TASK_ID` until `status` is `completed`, then download `GET /v1/videos/TASK_ID/content`.
+
+## Through another New API gateway
+
+When one gateway (outer) forwards to another one (middle) that holds the Ark channel, install this plugin on both:
+
+- Middle gateway: the Task Plugin channel from Channel setup, with its own task prices.
+- Outer gateway: a **New API** channel (type 60) with the middle gateway's address as Base URL, one of its tokens as key, and this plugin picked under upstream task plugins. Add the image and video models to the channel.
+
+The outer plugin sends image and video tasks to the middle gateway's Ark routes under `/byaiden_ark/...` with the token (no Ark key) and polls `/byaiden_ark/api/v3/contents/generations/tasks/{id}` there. The middle gateway's replies keep Ark's `usage` and image sizes, so the outer gateway reserves and settles on the same facts: price it with the expressions above at your own margin. Video downloads use the middle gateway's `/v1/tasks/{id}/artifacts/video/content` with the token; image links are Ark's own. Text and embeddings go through the New API channel as ordinary requests.
+
+## Limits
+
+- Not served: 3D generation, the smart router, translation-only models, batch inference, Ark's file and context APIs, and the Responses sub-endpoints (`GET` / `DELETE /v1/responses/{id}`).
+- Not included: models Ark has retired or is retiring (Seedance 1.0 pro and pro fast, Seedance 1.0 lite, Seedream 4.5, Seedream 5.0 lite, Seedream 4.0 250828, Seed 2.0 pro / lite / mini 260215, Seed 2.0 code preview, DeepSeek V4 pro 260425, the text-only embedding models). Their names still pass through the text endpoints until Ark shuts them down.
+- Image generation is not idempotent: a client retry generates and bills again. The gateway waits up to `TASK_PLUGIN_PROTOCOL_TIMEOUT_SECONDS` (600 seconds by default) for an image.
+- Ark result links expire after 24 hours; download results promptly.
+- Requests Ark rejects, and image or video tasks that fail, are not billed. Video tasks are billed when submitted and settled when they finish.
+- `callback_url`, masks and wrongly typed fields are rejected with an error instead of being dropped.
+
+Sources: [Models](https://ark.volcengine.com/region:cn-beijing/docs/model-list) · [Pricing](https://ark.volcengine.com/region:cn-beijing/docs/model-pricing) · [Retirements](https://ark.volcengine.com/region:cn-beijing/docs/model-deprecation-notice)

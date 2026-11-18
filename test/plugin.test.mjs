@@ -1,0 +1,423 @@
+// Runs the hooks the way new-api calls them: node --test test/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const plugin = await import("../plugin.js");
+const {
+  meta, PLUGIN_KEY, MODEL_IDS, TEXT_MODELS, EMBEDDING_MODELS, IMAGE_MODELS, VIDEO_MODELS,
+  buildSubmitRequest, parseSubmitResponse, parseSubmitEvent, extractUsage, extractUsageOnSubmit, extractUsageOnComplete,
+  buildQueryRequest, parseTaskResult, listArtifacts, buildContentRequest, native, protocols,
+  convertRequest, convertResponse, convertStreamEvent, prepareRequest, checkKey, textUrl, apiPrefix, servedModel, estimateTokens,
+} = plugin;
+
+const ROOT = new URL("../", import.meta.url);
+const SOURCE = readFileSync(new URL("plugin.js", ROOT), "utf8");
+const BASE = "https://ark.cn-beijing.volces.com";
+// Any Base URL with a path (a team gateway, a proxy, another Ark API path).
+const PREFIXED = BASE + "/api/alt";
+const IMAGES = Object.keys(IMAGE_MODELS);
+const VIDEOS = Object.keys(VIDEO_MODELS);
+const TEXT_PATHS = ["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/embeddings"];
+
+function deepFreeze(value) {
+  if (value && typeof value === "object") {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function driver(requestBody, extra) {
+  return deepFreeze(Object.assign({
+    requestBody: requestBody,
+    requestHeaders: { "Content-Type": "application/json" },
+    model: requestBody.model,
+    upstreamModel: requestBody.model,
+    baseUrl: BASE,
+    apiKey: "test-key",
+    authHeader: "test-key",
+    upstream: { kind: "vendor" },
+    config: {},
+    publicTaskId: "task_public",
+  }, extra || {}));
+}
+
+const gateway = (requestBody) => driver(requestBody, { baseUrl: "http://middle.example:3000", apiKey: "sk-gw", authHeader: "Bearer sk-gw", upstream: { kind: "new_api" } });
+
+function imageDecode(body, operation) {
+  return protocols.openai_image.decodeRequest(deepFreeze({ model: body.model, operation: operation || "generate", body: { kind: "json", value: body } }));
+}
+
+function videoDecode(body) {
+  return protocols.openai_video.decodeRequest(deepFreeze({ model: body.model, body: { kind: "json", value: body } }));
+}
+
+// --- manifest ---------------------------------------------------------------
+
+test("meta is a plain JSON literal the marketplace can read", () => {
+  const block = SOURCE.match(/export const meta = (\{[\s\S]*?\n\});/);
+  assert.ok(block, "meta block found");
+  assert.deepEqual(JSON.parse(block[1]), meta);
+});
+
+test("the source names meta only in its own declaration", () => {
+  const code = SOURCE.replace(/^\s*\/\/[^\n]*\n/gm, "\n");
+  assert.equal((code.match(/\bmeta\b/g) || []).length, 1);
+});
+
+test("manifest identity", () => {
+  assert.equal(meta.apiVersion, 1);
+  assert.equal(meta.key, PLUGIN_KEY);
+  assert.match(meta.key, /^[a-z0-9-]+_ark$/);
+  assert.ok(meta.key.length <= 30);
+  assert.equal(meta.channelTypes, undefined);
+  assert.deepEqual(meta.upstreams, ["vendor", "new_api"]);
+  assert.deepEqual(meta.name, { en: "Volcengine Ark", zh: "火山方舟" });
+  assert.equal(meta.author.url, "https://github.com/" + meta.author.name);
+  assert.equal(meta.baseUrl, BASE);
+  assert.equal(meta.icon, "Volcengine.Color");
+  assert.match(meta.version, /^\d+\.\d+\.\d+$/);
+});
+
+test("model constants match the manifest without placeholder models", () => {
+  assert.deepEqual(meta.models, MODEL_IDS);
+  assert.equal(new Set(MODEL_IDS).size, MODEL_IDS.length);
+  for (const id of MODEL_IDS) assert.match(id, /^(doubao|deepseek|glm|kimi)-[a-z0-9-]+$/);
+  assert.deepEqual(MODEL_IDS, [].concat(TEXT_MODELS, EMBEDDING_MODELS, IMAGES, VIDEOS));
+});
+
+test("routes, protocols and relay", () => {
+  assert.deepEqual(meta.protocols, [{ name: "openai_image", models: IMAGES }, { name: "openai_video", models: VIDEOS }]);
+  const paths = meta.relay.map((r) => r.incoming_path);
+  assert.deepEqual(paths, ["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/embeddings", "/v1/models"]);
+  for (const route of meta.relay) assert.equal(route.models, undefined, "relay routes pass any model through");
+  assert.equal(meta.relay.find((r) => r.incoming_path === "/v1/models").converter, "plugin");
+  for (const route of meta.routes) assert.ok(route.path.startsWith("/api/v3/"));
+  for (const route of meta.routes.filter((r) => r.type === "submit")) {
+    assert.ok(native[route.decode] && native[route.render]);
+    assert.ok(route.models.every((m) => IMAGES.includes(m) || VIDEOS.includes(m)));
+  }
+});
+
+test("usage profiles cover every task model with complete examples", () => {
+  const covered = [];
+  for (const profile of meta.usageProfiles) {
+    covered.push(...profile.models);
+    for (const example of profile.examples) assert.deepEqual(Object.keys(example.facts).sort(), Object.keys(profile.schema).sort(), example.label);
+    for (const field of Object.values(profile.schema)) if (field.description) assert.match(field.description.en, /unit price|resolution|input|enabled/);
+  }
+  assert.deepEqual(covered.sort(), IMAGES.concat(VIDEOS).sort());
+});
+
+// --- addresses ---------------------------------------------------------------
+
+test("default Base URL uses the default Ark paths", () => {
+  for (const base of [BASE, BASE + "/"]) {
+    assert.equal(apiPrefix(base), "");
+    assert.equal(textUrl(base, "/v1/chat/completions"), BASE + "/api/v3/chat/completions");
+    assert.equal(textUrl(base, "/v1/responses"), BASE + "/api/v3/responses");
+    assert.equal(textUrl(base, "/v1/messages"), BASE + "/api/compatible/v1/messages");
+    assert.equal(textUrl(base, "/v1/embeddings"), BASE + "/api/v3/embeddings/multimodal");
+    assert.equal(textUrl(base, "/v1/models"), BASE + "/api/v3/models");
+  }
+});
+
+test("a Base URL with a path is the prefix of every text route, never the default paths", () => {
+  for (const base of [PREFIXED, PREFIXED + "/", "http://proxy.example:8080/ark"]) {
+    const prefix = base.replace(/\/+$/, "");
+    assert.equal(textUrl(base, "/v1/chat/completions"), prefix + "/v3/chat/completions");
+    assert.equal(textUrl(base, "/v1/responses"), prefix + "/v3/responses");
+    assert.equal(textUrl(base, "/v1/messages"), prefix + "/v1/messages");
+    assert.equal(textUrl(base, "/v1/embeddings"), prefix + "/v3/embeddings/multimodal");
+    assert.equal(textUrl(base, "/v1/models"), prefix + "/v3/models");
+    for (const path of TEXT_PATHS.concat(["/v1/models"])) {
+      const url = textUrl(base, path);
+      assert.ok(url.startsWith(prefix + "/"), url);
+      assert.ok(!/^https?:\/\/[^/]+\/api\/(v3|compatible)\//.test(url), "no default path: " + url);
+    }
+  }
+  assert.throws(() => textUrl(PREFIXED, "/v1/audio/speech"), /no Ark address/);
+  assert.throws(() => textUrl("ftp://x", "/v1/responses"), /http/);
+});
+
+test("prepareRequest sends each text request to its address", () => {
+  for (const path of TEXT_PATHS) {
+    const req = deepFreeze({ path: path, upstreamPath: "", model: "m", stream: false, body: { model: "m" }, headers: {} });
+    assert.deepEqual(prepareRequest(deepFreeze({ baseUrl: BASE, path: path, config: {} }), req), { url: textUrl(BASE, path) });
+    const prefixed = prepareRequest(deepFreeze({ baseUrl: PREFIXED, path: path, config: {} }), req);
+    assert.ok(prefixed.url.startsWith(PREFIXED + "/v"), prefixed.url);
+  }
+  assert.throws(() => prepareRequest({ baseUrl: PREFIXED, path: "/v1/rerank", config: {} }, { path: "/v1/rerank" }));
+});
+
+// --- model list ----------------------------------------------------------------
+
+const ARK_LIST = JSON.stringify({
+  data: [
+    { id: "doubao-seed-2-1-pro-260915", domain: "VLM", api_supported: { "chat/completions": true, responses: true, messages: true } },
+    { id: "qwen3-8b-20250429", domain: "LLM", api_supported: { "chat/completions": true } },
+    { id: "doubao-embedding-vision-251215", domain: "Embedding", api_supported: { "embeddings/multimodal": true } },
+    { id: "doubao-seed3d-2-0-260328", domain: "3DGeneration", api_supported: { "contents/generations": true } },
+    { id: "doubao-seedream-5-5-261028", domain: "ImageGeneration", api_supported: { "images/generations": true } },
+    { id: "doubao-seedance-1-0-lite-i2v-250428", domain: "VideoGeneration", api_supported: {} },
+  ],
+  object: "list",
+});
+
+test("model list on the default API keeps text models and adds every image and video model", () => {
+  const reply = convertResponse(deepFreeze({ baseUrl: BASE, path: "/v1/models", config: {}, state: null }), { status: 200, headers: {}, body: ARK_LIST });
+  const ids = reply.body.data.map((m) => m.id);
+  assert.ok(ids.includes("doubao-seed-2-1-pro-260915") && ids.includes("qwen3-8b-20250429") && ids.includes("doubao-embedding-vision-251215"));
+  assert.ok(!ids.includes("doubao-seed3d-2-0-260328") && !ids.includes("doubao-seedance-1-0-lite-i2v-250428"));
+  for (const id of IMAGES.concat(VIDEOS)) assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("model list on a prefixed Base URL comes from the prefix and adds nothing", () => {
+  const ctx = { baseUrl: PREFIXED, path: "/v1/models", config: {}, state: null };
+  const first = convertResponse(deepFreeze(ctx), { status: 404, headers: {}, body: "" });
+  assert.deepEqual(first, { next: { url: PREFIXED + "/v3/models", method: "GET" }, state: { kind: "models" } });
+  const reply = convertResponse(deepFreeze(Object.assign({}, ctx, { state: first.state })), { status: 200, headers: {}, body: ARK_LIST });
+  const ids = reply.body.data.map((m) => m.id);
+  assert.deepEqual(ids, JSON.parse(ARK_LIST).data.map(x => x.id));
+  const failed = convertResponse(deepFreeze(Object.assign({}, ctx, { state: first.state })), { status: 401, headers: {}, body: JSON.stringify({ error: { code: "AuthenticationError", message: "bad key" } }) });
+  assert.equal(failed.error.status, 401);
+  assert.match(failed.error.message, /bad key/);
+});
+
+test("every nonempty Base URL path remains an explicit prefix", () => {
+  const first = convertResponse(deepFreeze({ baseUrl: BASE + "/api/v3", path: "/v1/models", config: {}, state: null }), { status: 404, headers: {}, body: "" });
+  assert.deepEqual(first.next, { url: BASE + "/api/v3/v3/models", method: "GET" });
+});
+
+test("servedModel keeps plain OpenAI lists", () => {
+  assert.equal(servedModel({ id: "some-chat-model" }), true);
+  assert.equal(servedModel({ id: "doubao-seedance-x" }), false);
+  assert.equal(servedModel({ id: "" }), false);
+});
+
+// --- embeddings ----------------------------------------------------------------
+
+const ectx = (base, state) => deepFreeze({ baseUrl: base || BASE, path: "/v1/embeddings", config: {}, state: state === undefined ? null : state });
+const EMB = "doubao-embedding-vision-251215";
+
+test("one embedding input is one Ark multimodal request", () => {
+  const req = convertRequest(ectx(), deepFreeze({ model: EMB, stream: false, body: { model: EMB, input: "hello", dimensions: 1024 } }));
+  assert.equal(req.url, BASE + "/api/v3/embeddings/multimodal");
+  assert.deepEqual(req.body, { model: EMB, encoding_format: "float", dimensions: 1024, input: [{ type: "text", text: "hello" }] });
+  const reply = convertResponse(ectx(BASE, req.state), { status: 200, headers: {}, body: JSON.stringify({ data: { embedding: [0.1, 0.2], object: "embedding" }, model: EMB, usage: { prompt_tokens: 3, total_tokens: 3 } }) });
+  assert.deepEqual(reply.body, { object: "list", data: [{ object: "embedding", index: 0, embedding: [0.1, 0.2] }], model: EMB, usage: { prompt_tokens: 3, total_tokens: 3 } });
+});
+
+test("a list of strings chains one request per string and sums usage", () => {
+  const req = convertRequest(ectx(PREFIXED), deepFreeze({ model: EMB, stream: false, body: { model: EMB, input: ["a", "b"], encoding_format: "base64" } }));
+  assert.equal(req.url, PREFIXED + "/v3/embeddings/multimodal");
+  assert.equal(req.body.encoding_format, "base64");
+  const step = convertResponse(ectx(PREFIXED, req.state), { status: 200, headers: {}, body: JSON.stringify({ data: { embedding: "AAAA" }, usage: { total_tokens: 2 } }) });
+  assert.equal(step.next.url, PREFIXED + "/v3/embeddings/multimodal");
+  assert.deepEqual(step.next.body.input, [{ type: "text", text: "b" }]);
+  const done = convertResponse(ectx(PREFIXED, step.state), { status: 200, headers: {}, body: JSON.stringify({ data: { embedding: "BBBB" }, usage: { total_tokens: 4 } }) });
+  assert.deepEqual(done.body.data.map((d) => [d.index, d.embedding]), [[0, "AAAA"], [1, "BBBB"]]);
+  assert.deepEqual(done.body.usage, { prompt_tokens: 6, total_tokens: 6 });
+});
+
+test("embedding input checks", () => {
+  const call = (body) => convertRequest(ectx(), { model: EMB, stream: false, body: Object.assign({ model: EMB }, body) });
+  assert.throws(() => call({ input: [[1, 2, 3]] }), /input must be/);
+  assert.throws(() => call({ input: "x", dimensions: 512 }), /dimensions/);
+  assert.throws(() => call({ input: "x", encoding_format: "hex" }), /encoding_format/);
+  assert.throws(() => call({ input: Array.from({ length: 34 }, (_, i) => "t" + i) }), /at most 33/);
+  const multimodal = call({ input: [{ type: "text", text: "t" }, { type: "image_url", image_url: { url: "https://x/a.png" } }] });
+  assert.equal(multimodal.body.input.length, 2);
+  assert.deepEqual(multimodal.state.pending, []);
+  const err = convertResponse(ectx(BASE, multimodal.state), { status: 400, headers: {}, body: JSON.stringify({ error: { code: "InvalidParameter", message: "bad input" } }) });
+  assert.equal(err.error.status, 400);
+  assert.equal(err.error.code, "InvalidParameter");
+  assert.ok(convertStreamEvent(ectx(), { done: true }).error);
+});
+
+// --- images ----------------------------------------------------------------------
+
+const IMG = "doubao-seedream-5-5-261028";
+
+test("openai image request goes to the Ark host, whatever the Base URL path", () => {
+  const intent = imageDecode({ model: IMG, prompt: "a cat", size: "1K", response_format: "b64_json", watermark: false });
+  assert.equal(intent.action, "text_to_image");
+  assert.equal(intent.requestBody.response_format, undefined);
+  for (const base of [BASE, PREFIXED]) {
+    const built = buildSubmitRequest(driver(intent.requestBody, { baseUrl: base, model: IMG, upstreamModel: IMG }));
+    assert.equal(built.url, BASE + "/api/v3/images/generations");
+    assert.equal(built.headers.Authorization, "Bearer test-key");
+    assert.deepEqual(built.body, { model: IMG, prompt: "a cat", size: "1K", watermark: false });
+  }
+  assert.deepEqual(extractUsage(driver(intent.requestBody)), { images_up_to_1_5k: 1, images_above_1_5k: 0, input_images: 0, layer_decomposition: false });
+  assert.deepEqual(extractUsage(driver(intent.requestBody, { usagePurpose: "billing_ratios" })), { image_count: 1 });
+});
+
+test("image validation", () => {
+  assert.throws(() => imageDecode({ model: IMG, prompt: "x", n: 2 }), /n must be 1/);
+  assert.throws(() => imageDecode({ model: IMG, prompt: "x", size: "4K" }), /size must be one of/);
+  assert.throws(() => imageDecode({ model: IMG, prompt: ["x"] }), /prompt must be a string/);
+  assert.throws(() => imageDecode({ model: IMG, prompt: "x", image: "ftp://a" }), /image must be/);
+  assert.throws(() => imageDecode({ model: "doubao-seedream-4-0-20260415", prompt: "x", output_format: "png" }), /not supported/);
+  assert.throws(() => imageDecode({ model: IMG, prompt: "x" }, "edit"), /image is required/);
+  assert.throws(() => buildSubmitRequest(driver({ model: IMG, prompt: "x", callback_url: "https://x" })), /callback_url/);
+});
+
+test("image reply completes immediately and settles per delivered tier", () => {
+  const reqBody = { model: IMG, prompt: "a cat", size: "2K", image: ["https://x/a.png"] };
+  const body = { model: IMG, created: 1, data: [{ url: "https://cdn.example/1.png", size: "2048x2048" }], usage: { generated_images: 1, input_images: 1 } };
+  const parsed = parseSubmitResponse(driver(reqBody), { statusCode: 200, headers: {}, body: body });
+  assert.deepEqual(parsed.immediate, { status: "SUCCESS", progress: "100%", url: "https://cdn.example/1.png" });
+  assert.equal(parsed.taskId, "task_public");
+  assert.deepEqual(extractUsageOnComplete(driver(reqBody), { status: "SUCCESS" }, body), { images_up_to_1_5k: 0, images_above_1_5k: 1, input_images: 1 });
+  assert.deepEqual(extractUsageOnSubmit(driver(reqBody), body), { image_count: 1 });
+  assert.throws(() => parseSubmitResponse(driver(reqBody), { statusCode: 200, headers: {}, body: { data: [], error: { code: "OutputImageSensitiveContentDetected", message: "blocked" } } }), /OutputImageSensitive/);
+  const task = { status: "SUCCESS", model: IMG, upstreamModel: IMG, data: body };
+  assert.deepEqual(listArtifacts(task), [{ key: "image-1", type: "image" }]);
+  assert.deepEqual(buildContentRequest(Object.assign({ artifactKey: "image-1", clientRequest: { method: "GET" }, baseUrl: BASE }, task)), { url: "https://cdn.example/1.png", method: "GET", credentialless: true });
+  assert.deepEqual(protocols.openai_image.render({}, Object.assign({ created_at: 5 }, task)), { created: 5, data: [{ url: "https://cdn.example/1.png" }] });
+});
+
+test("streamed image events keep what settles the request", () => {
+  let state = parseSubmitEvent({}, { data: JSON.stringify({ type: "image_generation.partial_succeeded", image_index: 0, url: "https://cdn/1.png", size: "1024x1024" }) }, null).state;
+  state = parseSubmitEvent({}, { data: JSON.stringify({ type: "image_generation.completed", usage: { generated_images: 1 } }) }, state).state;
+  assert.deepEqual(parseSubmitEvent({}, { data: "[DONE]" }, state), { state: { data: [{ image_index: 0, size: "1024x1024", url: "https://cdn/1.png" }], usage: { generated_images: 1 } }, done: true });
+});
+
+// --- video ---------------------------------------------------------------------
+
+const VID = "doubao-seedance-2-0-fast-260128";
+
+test("openai video request maps onto an Ark task at the Ark host", () => {
+  const intent = videoDecode({ model: VID, prompt: "a fox runs", seconds: "4", size: "854x480", image: "https://x/first.png", generate_audio: false });
+  assert.equal(intent.action, "image_to_video");
+  for (const base of [BASE, PREFIXED]) {
+    const built = buildSubmitRequest(driver(intent.requestBody, { baseUrl: base, model: VID, upstreamModel: VID }));
+    assert.equal(built.url, BASE + "/api/v3/contents/generations/tasks");
+    assert.deepEqual(built.body, {
+      model: VID,
+      content: [{ type: "image_url", image_url: { url: "https://x/first.png" } }, { type: "text", text: "a fox runs" }],
+      resolution: "480p",
+      generate_audio: false,
+      duration: 4,
+    });
+  }
+  assert.deepEqual(extractUsage(driver(intent.requestBody)), { tokens: estimateTokens(4, "480p"), resolution: "480p", video_input: "none" });
+});
+
+test("video defaults and limits", () => {
+  const plain = videoDecode({ model: VID, prompt: "x" });
+  const built = buildSubmitRequest(driver(plain.requestBody));
+  assert.equal(built.body.resolution, "720p");
+  assert.equal(built.body.duration, 5);
+  assert.equal(extractUsage(driver(plain.requestBody)).tokens, estimateTokens(5, "720p"));
+  assert.throws(() => buildSubmitRequest(driver(videoDecode({ model: VID, prompt: "x", resolution: "1080p" }).requestBody)), /resolution must be one of 480p, 720p/);
+  assert.throws(() => videoDecode({ model: VID, prompt: ["x"] }), /prompt must be a string/);
+  assert.throws(() => videoDecode({ model: VID, prompt: "x", seconds: 0 }), /seconds/);
+  assert.equal(extractUsage(driver(plain.requestBody, { usagePurpose: "billing_ratios" })), null);
+});
+
+test("native Ark task body passes through with explicit resolution", () => {
+  const body = { model: "doubao-seedance-2-5-260628", content: [{ type: "text", text: "x" }, { type: "video_url", video_url: { url: "https://x/v.mp4" }, role: "reference_video" }], duration: 5, ratio: "16:9" };
+  const intent = native.createTask(deepFreeze({ body: { kind: "json", value: body } }));
+  const built = buildSubmitRequest(driver(intent.requestBody, { model: body.model, upstreamModel: body.model }));
+  assert.equal(built.body.resolution, "720p");
+  assert.equal(built.body.duration, 5);
+  assert.deepEqual(extractUsage(driver(intent.requestBody, { model: body.model, upstreamModel: body.model })), { tokens: estimateTokens(35, "720p"), resolution: "720p", video_input: "video" });
+  assert.throws(() => native.createTask({ body: { kind: "json", value: Object.assign({}, body, { callback_url: "https://x" }) } }), /callback_url/);
+  assert.throws(() => native.createTask({ body: { kind: "json", value: { model: "m", content: [] } } }), /content is required/);
+});
+
+test("video task lifecycle", () => {
+  const q = deepFreeze({ taskId: "cgt-1", baseUrl: PREFIXED, apiKey: "test-key", model: VID, upstreamModel: VID, upstream: { kind: "vendor" } });
+  assert.deepEqual(buildQueryRequest(q), { url: BASE + "/api/v3/contents/generations/tasks/cgt-1", method: "GET", headers: { Accept: "application/json", Authorization: "Bearer test-key" } });
+  assert.deepEqual(parseSubmitResponse(driver({ model: VID }), { statusCode: 200, headers: {}, body: { id: "cgt-1" } }), { taskId: "cgt-1", taskData: { id: "cgt-1" } });
+  assert.equal(parseTaskResult(q, { status: "running" }).status, "IN_PROGRESS");
+  assert.equal(parseTaskResult(q, { status: "queued" }).status, "QUEUED");
+  assert.equal(parseTaskResult(q, { status: "weird" }).status, "UNKNOWN");
+  assert.deepEqual(parseTaskResult(q, { status: "failed", error: { message: "boom" } }), { status: "FAILURE", progress: "100%", reason: "boom" });
+  const done = { id: "cgt-1", status: "succeeded", content: { video_url: "https://cdn.example/v.mp4", resolution: "480p" }, usage: { completion_tokens: 40000, total_tokens: 40000 } };
+  assert.equal(parseTaskResult(q, done).status, "SUCCESS");
+  assert.deepEqual(extractUsageOnComplete(q, { status: "SUCCESS" }, done), { tokens: 40000, resolution: "480p" });
+  assert.equal(extractUsageOnComplete(q, { status: "SUCCESS" }, null), null);
+  const task = { status: "SUCCESS", model: VID, upstreamModel: VID, data: done };
+  assert.deepEqual(listArtifacts(task), [{ key: "video", type: "video", mimeType: "video/mp4" }]);
+  assert.deepEqual(buildContentRequest(Object.assign({ artifactKey: "video", clientRequest: { method: "GET" }, baseUrl: BASE }, task)), { url: "https://cdn.example/v.mp4", method: "GET", credentialless: true });
+  assert.throws(() => buildContentRequest(Object.assign({ artifactKey: "last_frame", clientRequest: { method: "GET" }, baseUrl: BASE }, task)), /artifact_not_found/);
+  const view = protocols.openai_video.render({}, { task_id: "task_1", status: "SUCCESS", progress: "100%", created_at: 1, updated_at: 2, data: done, properties: { origin_model_name: VID } });
+  assert.equal(view.status, "completed");
+  assert.deepEqual(view.usage, done.usage);
+});
+
+// --- another New API gateway -------------------------------------------------------
+
+test("new_api: task requests go to the other gateway's copies of the Ark routes", () => {
+  const img = buildSubmitRequest(gateway({ model: IMG, prompt: "x" }));
+  assert.equal(img.url, "http://middle.example:3000/" + PLUGIN_KEY + "/api/v3/images/generations");
+  assert.equal(img.headers.Authorization, "Bearer sk-gw");
+  const vid = buildSubmitRequest(gateway(videoDecode({ model: VID, prompt: "x" }).requestBody));
+  assert.equal(vid.url, "http://middle.example:3000/" + PLUGIN_KEY + "/api/v3/contents/generations/tasks");
+  const q = buildQueryRequest(deepFreeze({ taskId: "task_mid", baseUrl: "http://middle.example:3000", apiKey: "sk-gw", upstream: { kind: "new_api" } }));
+  assert.equal(q.url, "http://middle.example:3000/" + PLUGIN_KEY + "/api/v3/contents/generations/tasks/task_mid");
+  const content = buildContentRequest(deepFreeze({ artifactKey: "video", upstreamTaskId: "task_mid", baseUrl: "http://middle.example:3000/", apiKey: "sk-gw", upstream: { kind: "new_api" }, clientRequest: { method: "GET" }, data: {} }));
+  assert.deepEqual(content, { url: "http://middle.example:3000/v1/tasks/task_mid/artifacts/video/content", method: "GET", headers: { Authorization: "Bearer sk-gw" } });
+});
+
+// --- misc ----------------------------------------------------------------------------
+
+test("checkKey", () => {
+  assert.equal(checkKey({ baseUrl: BASE, config: {} }, "abc-123"), undefined);
+  assert.equal(checkKey({ baseUrl: PREFIXED, config: {} }, "abc-123"), undefined);
+  assert.ok(checkKey({ baseUrl: BASE, config: {} }, " ").error);
+  assert.ok(checkKey({ baseUrl: BASE, config: {} }, "a b").error);
+  assert.ok(checkKey({ baseUrl: BASE + "/?x=1", config: {} }, "abc").error);
+});
+
+test("CHANGELOG versions follow meta.version", () => {
+  for (const name of ["CHANGELOG.md", "CHANGELOG.zh-CN.md"]) {
+    const text = readFileSync(new URL(name, ROOT), "utf8");
+    assert.ok(text.includes('version: "' + meta.version + '"'), name);
+    assert.ok(text.includes('plugin: "' + meta.key + '"'), name);
+    assert.ok(text.includes("## [" + meta.version + "]"), name);
+  }
+});
+
+test("README lists every declared model", () => {
+  for (const name of ["README.md", "README.zh-CN.md"]) {
+    const text = readFileSync(new URL(name, ROOT), "utf8");
+    for (const id of MODEL_IDS) assert.ok(text.includes("`" + id + "`"), name + ": " + id);
+  }
+});
+
+test("video download refreshes signed URLs without leaking credentials to storage", () => {
+  const old = globalThis.utils;
+  const requests = [];
+  globalThis.utils = { fetch(req) { requests.push(req); return { status: 200, body: { content: { video_url: "https://cdn.example/fresh.mp4" } } }; } };
+  try {
+    const got = buildContentRequest({ baseUrl: PREFIXED, upstreamTaskId: "cgt-1", artifactKey: "video", apiKey: "k", clientRequest: { method: "GET" }, data: { content: { video_url: "https://cdn.example/old.mp4" } } });
+    assert.equal(requests[0].url, BASE + "/api/v3/contents/generations/tasks/cgt-1");
+    assert.equal(requests[0].headers.Authorization, "Bearer k");
+    assert.deepEqual(got, { url: "https://cdn.example/fresh.mp4", method: "GET", credentialless: true });
+  } finally { globalThis.utils = old; }
+});
+
+test("hooks do not mutate their arguments", () => {
+  const frozen = driver({ model: IMG, prompt: "x", image: ["https://x/a.png"] });
+  buildSubmitRequest(frozen);
+  extractUsage(frozen);
+  const vid = driver({ model: VID, prompt: "x", metadata: { content: [{ type: "video_url", video_url: { url: "https://x/v.mp4" } }] } });
+  buildSubmitRequest(vid);
+  extractUsage(vid);
+  convertRequest(ectx(), deepFreeze({ model: EMB, stream: false, body: { model: EMB, input: ["a", "b"] } }));
+});
+
+ test("media rejects unknown fields and unsafe types before upstream submission", () => {
+  for (const bad of [{file_id: "x"}, {callback_url: "https://x"}, {prompt: []}]) assert.throws(() => buildSubmitRequest(driver({model: IMG, prompt: "x", ...bad})));
+  for (const bad of [{duration: 31}, {duration: "4"}, {seed: []}, {ratio: []}, {callback_url: "https://x"}, {file_id: "x"}]) {
+   assert.throws(() => buildSubmitRequest(driver({model: VID, vendorBody: {model: VID, content: [{type:"text",text:"x"}], ...bad}})));
+  }
+  assert.throws(() => videoDecode({model:VID,prompt:"x",seconds:[4]}), /seconds/);
+  assert.throws(() => videoDecode({model:VID,prompt:"x",images:{}}), /images/);
+ });

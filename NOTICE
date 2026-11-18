@@ -1,0 +1,9 @@
+Volcengine Ark community plugin
+
+This project includes request, response, usage-schema and protocol adaptation
+logic derived from QuantumNous/new-api-plugins, plugins/tasks/doubao/1.5.0,
+licensed under the Apache License, Version 2.0.
+https://github.com/QuantumNous/new-api-plugins
+
+The derived logic has been modified for the standalone community plugin,
+provider relay routing, current model profiles and input validation.

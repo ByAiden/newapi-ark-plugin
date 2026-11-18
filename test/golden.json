@@ -1,0 +1,1217 @@
+{
+  "unixNow": 1794880000,
+  "cases": [
+    {
+      "name": "default address /v1/chat/completions",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "path": "/v1/chat/completions",
+          "config": {}
+        },
+        {
+          "path": "/v1/chat/completions",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+      }
+    },
+    {
+      "name": "prefixed address /v1/chat/completions",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/chat/completions",
+          "config": {}
+        },
+        {
+          "path": "/v1/chat/completions",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/alt/v3/chat/completions"
+      }
+    },
+    {
+      "name": "default address /v1/responses",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "path": "/v1/responses",
+          "config": {}
+        },
+        {
+          "path": "/v1/responses",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/v3/responses"
+      }
+    },
+    {
+      "name": "prefixed address /v1/responses",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/responses",
+          "config": {}
+        },
+        {
+          "path": "/v1/responses",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/alt/v3/responses"
+      }
+    },
+    {
+      "name": "default address /v1/messages",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "path": "/v1/messages",
+          "config": {}
+        },
+        {
+          "path": "/v1/messages",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/compatible/v1/messages"
+      }
+    },
+    {
+      "name": "prefixed address /v1/messages",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/messages",
+          "config": {}
+        },
+        {
+          "path": "/v1/messages",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/alt/v1/messages"
+      }
+    },
+    {
+      "name": "no address for an unknown path",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/rerank",
+          "config": {}
+        },
+        {
+          "path": "/v1/rerank",
+          "upstreamPath": "",
+          "model": "m",
+          "stream": false,
+          "body": {},
+          "headers": {}
+        }
+      ],
+      "expectedError": "this plugin has no Ark address for /v1/rerank"
+    },
+    {
+      "name": "model list on the default address",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "path": "/v1/models",
+          "config": {},
+          "state": null
+        },
+        {
+          "status": 200,
+          "headers": {},
+          "body": "{\"object\":\"list\",\"data\":[{\"id\":\"doubao-seed-2-1-pro-260915\",\"api_supported\":{\"chat/completions\":true}},{\"id\":\"doubao-seed3d-2-0-260328\",\"api_supported\":{\"contents/generations\":true}}]}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "doubao-seed-2-1-pro-260915",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedream-5-5-261028",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedream-5-0-pro-260628",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedream-5-0-flash-260915",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedream-4-0-20260415",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedance-2-5-260628",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedance-2-5-flash-261115",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedance-2-0-260128",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedance-2-0-fast-260128",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seedance-2-0-mini-260615",
+              "object": "model",
+              "owned_by": "volcengine"
+            }
+          ]
+        },
+        "contentType": "application/json"
+      }
+    },
+    {
+      "name": "model list on a prefixed address refetches from the prefix",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/models",
+          "config": {},
+          "state": null
+        },
+        {
+          "status": 404,
+          "headers": {},
+          "body": ""
+        }
+      ],
+      "expected": {
+        "next": {
+          "url": "https://ark.cn-beijing.volces.com/api/alt/v3/models",
+          "method": "GET"
+        },
+        "state": {
+          "kind": "models"
+        }
+      }
+    },
+    {
+      "name": "model list from the prefix",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/models",
+          "config": {},
+          "state": {
+            "kind": "models"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {},
+          "body": "{\"object\":\"list\",\"data\":[{\"id\":\"doubao-seed-2-1-pro-260915\",\"api_supported\":{\"chat/completions\":true}},{\"id\":\"doubao-seed3d-2-0-260328\",\"api_supported\":{\"contents/generations\":true}}]}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "doubao-seed-2-1-pro-260915",
+              "object": "model",
+              "owned_by": "volcengine"
+            },
+            {
+              "id": "doubao-seed3d-2-0-260328",
+              "object": "model",
+              "owned_by": "volcengine"
+            }
+          ]
+        },
+        "contentType": "application/json"
+      }
+    },
+    {
+      "name": "embedding request",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "path": "/v1/embeddings",
+          "config": {},
+          "state": null
+        },
+        {
+          "model": "doubao-embedding-vision-251215",
+          "stream": false,
+          "body": {
+            "model": "doubao-embedding-vision-251215",
+            "input": [
+              "a",
+              "b"
+            ],
+            "dimensions": 1024
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/v3/embeddings/multimodal",
+        "method": "POST",
+        "body": {
+          "model": "doubao-embedding-vision-251215",
+          "encoding_format": "float",
+          "dimensions": 1024,
+          "input": [
+            {
+              "type": "text",
+              "text": "a"
+            }
+          ]
+        },
+        "stream": false,
+        "state": {
+          "kind": "embeddings",
+          "model": "doubao-embedding-vision-251215",
+          "pending": [
+            {
+              "model": "doubao-embedding-vision-251215",
+              "encoding_format": "float",
+              "dimensions": 1024,
+              "input": [
+                {
+                  "type": "text",
+                  "text": "b"
+                }
+              ]
+            }
+          ],
+          "data": [],
+          "tokens": 0
+        }
+      }
+    },
+    {
+      "name": "embedding chain step",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "path": "/v1/embeddings",
+          "config": {},
+          "state": {
+            "kind": "embeddings",
+            "model": "doubao-embedding-vision-251215",
+            "pending": [
+              {
+                "model": "doubao-embedding-vision-251215",
+                "encoding_format": "float",
+                "input": [
+                  {
+                    "type": "text",
+                    "text": "b"
+                  }
+                ]
+              }
+            ],
+            "data": [],
+            "tokens": 0
+          }
+        },
+        {
+          "status": 200,
+          "headers": {},
+          "body": "{\"data\":{\"embedding\":[0.5]},\"usage\":{\"total_tokens\":2}}"
+        }
+      ],
+      "expected": {
+        "next": {
+          "url": "https://ark.cn-beijing.volces.com/api/alt/v3/embeddings/multimodal",
+          "method": "POST",
+          "body": {
+            "model": "doubao-embedding-vision-251215",
+            "encoding_format": "float",
+            "input": [
+              {
+                "type": "text",
+                "text": "b"
+              }
+            ]
+          },
+          "stream": false
+        },
+        "state": {
+          "kind": "embeddings",
+          "model": "doubao-embedding-vision-251215",
+          "pending": [],
+          "data": [
+            {
+              "object": "embedding",
+              "index": 0,
+              "embedding": [
+                0.5
+              ]
+            }
+          ],
+          "tokens": 2
+        }
+      }
+    },
+    {
+      "name": "embedding token arrays",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "path": "/v1/embeddings",
+          "config": {},
+          "state": null
+        },
+        {
+          "model": "doubao-embedding-vision-251215",
+          "stream": false,
+          "body": {
+            "model": "doubao-embedding-vision-251215",
+            "input": [
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        }
+      ],
+      "expectedError": "input must be a string, an array of strings, or an array of "
+    },
+    {
+      "name": "seedream request on a prefixed channel goes to the host",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "1K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/v3/images/generations",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "a cat",
+          "size": "1K",
+          "model": "doubao-seedream-5-5-261028"
+        },
+        "action": "text_to_image",
+        "rewriteModel": "doubao-seedream-5-5-261028",
+        "responseType": "json"
+      }
+    },
+    {
+      "name": "seedream reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "1K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "images_up_to_1_5k": 1,
+        "images_above_1_5k": 0,
+        "input_images": 0,
+        "layer_decomposition": false
+      }
+    },
+    {
+      "name": "seedream reply completes immediately",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "1K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        },
+        {
+          "statusCode": 200,
+          "headers": {},
+          "body": {
+            "model": "doubao-seedream-5-5-261028",
+            "created": 1,
+            "data": [
+              {
+                "url": "https://cdn.example/1.png",
+                "size": "1024x1024"
+              }
+            ],
+            "usage": {
+              "generated_images": 1,
+              "input_images": 0
+            }
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "task_public",
+        "taskData": {
+          "model": "doubao-seedream-5-5-261028",
+          "created": 1,
+          "data": [
+            {
+              "url": "https://cdn.example/1.png",
+              "size": "1024x1024"
+            }
+          ],
+          "usage": {
+            "generated_images": 1,
+            "input_images": 0
+          }
+        },
+        "immediate": {
+          "status": "SUCCESS",
+          "progress": "100%",
+          "url": "https://cdn.example/1.png"
+        }
+      }
+    },
+    {
+      "name": "seedream settles per tier",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028"
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "model": "doubao-seedream-5-5-261028",
+          "created": 1,
+          "data": [
+            {
+              "url": "https://cdn.example/1.png",
+              "size": "1024x1024"
+            }
+          ],
+          "usage": {
+            "generated_images": 1,
+            "input_images": 0
+          }
+        }
+      ],
+      "expected": {
+        "images_up_to_1_5k": 1,
+        "images_above_1_5k": 0,
+        "input_images": 0
+      }
+    },
+    {
+      "name": "seedream 5.5 rejects 4K",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "4K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "size must be one of 1K, 1.5K, 2K or width x height pixels"
+    },
+    {
+      "name": "seedance request on a prefixed channel goes to the host",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "prompt": "a boat",
+            "seconds": "4",
+            "images": [
+              "https://x/a.png"
+            ],
+            "metadata": {
+              "resolution": "480p"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "doubao-seedance-2-0-mini-260615",
+          "content": [
+            {
+              "type": "image_url",
+              "image_url": {
+                "url": "https://x/a.png"
+              }
+            },
+            {
+              "type": "text",
+              "text": "a boat"
+            }
+          ],
+          "resolution": "480p",
+          "duration": 4
+        },
+        "action": "image_to_video",
+        "rewriteModel": "doubao-seedance-2-0-mini-260615"
+      }
+    },
+    {
+      "name": "seedance reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "prompt": "a boat",
+            "seconds": "4",
+            "images": [
+              "https://x/a.png"
+            ],
+            "metadata": {
+              "resolution": "480p"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "tokens": 38430,
+        "resolution": "480p",
+        "video_input": "none"
+      }
+    },
+    {
+      "name": "seedance mini rejects 1080p",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "prompt": "a boat",
+            "seconds": "4",
+            "images": [
+              "https://x/a.png"
+            ],
+            "metadata": {
+              "resolution": "1080p"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "doubao-seedance-2-0-mini-260615 resolution must be one of 48"
+    },
+    {
+      "name": "seedance submit reply",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "prompt": "a boat",
+            "seconds": "4",
+            "images": [
+              "https://x/a.png"
+            ],
+            "metadata": {
+              "resolution": "480p"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        },
+        {
+          "statusCode": 200,
+          "headers": {},
+          "body": {
+            "id": "cgt-1"
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "cgt-1",
+        "taskData": {
+          "id": "cgt-1"
+        }
+      }
+    },
+    {
+      "name": "seedance query",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "taskId": "cgt-1",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "upstream": {
+            "kind": "vendor"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks/cgt-1",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        }
+      }
+    },
+    {
+      "name": "seedance running",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "cgt-1",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "upstream": {
+            "kind": "vendor"
+          }
+        },
+        {
+          "id": "cgt-1",
+          "status": "running"
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "IN_PROGRESS",
+        "progress": "50%"
+      }
+    },
+    {
+      "name": "seedance succeeded",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "cgt-1",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "upstream": {
+            "kind": "vendor"
+          }
+        },
+        {
+          "id": "cgt-1",
+          "status": "succeeded",
+          "content": {
+            "video_url": "https://cdn.example/v.mp4",
+            "resolution": "480p"
+          },
+          "usage": {
+            "completion_tokens": 40500,
+            "total_tokens": 40500
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS",
+        "progress": "100%",
+        "url": "https://cdn.example/v.mp4",
+        "completionTokens": 40500,
+        "totalTokens": 40500
+      }
+    },
+    {
+      "name": "seedance settles on completion tokens",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "cgt-1",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "upstream": {
+            "kind": "vendor"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "id": "cgt-1",
+          "status": "succeeded",
+          "content": {
+            "video_url": "https://cdn.example/v.mp4",
+            "resolution": "480p"
+          },
+          "usage": {
+            "completion_tokens": 40500,
+            "total_tokens": 40500
+          }
+        }
+      ],
+      "expected": {
+        "tokens": 40500,
+        "resolution": "480p"
+      }
+    },
+    {
+      "name": "seedance artifacts",
+      "hook": "listArtifacts",
+      "args": [
+        {
+          "status": "SUCCESS",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "data": {
+            "id": "cgt-1",
+            "status": "succeeded",
+            "content": {
+              "video_url": "https://cdn.example/v.mp4",
+              "resolution": "480p"
+            },
+            "usage": {
+              "completion_tokens": 40500,
+              "total_tokens": 40500
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "key": "video",
+          "type": "video",
+          "mimeType": "video/mp4"
+        }
+      ]
+    },
+    {
+      "name": "seedance download",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "artifactKey": "video",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "k",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "data": {
+            "id": "cgt-1",
+            "status": "succeeded",
+            "content": {
+              "video_url": "https://cdn.example/v.mp4",
+              "resolution": "480p"
+            },
+            "usage": {
+              "completion_tokens": 40500,
+              "total_tokens": 40500
+            }
+          },
+          "clientRequest": {
+            "method": "GET"
+          },
+          "upstream": {
+            "kind": "vendor"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://cdn.example/v.mp4",
+        "method": "GET",
+        "credentialless": true
+      }
+    },
+    {
+      "name": "new_api: image request",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "1K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "http://middle.example:3000",
+          "apiKey": "sk-gw",
+          "authHeader": "Bearer sk-gw",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "http://middle.example:3000/byaiden_ark/api/v3/images/generations",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer sk-gw"
+        },
+        "body": {
+          "prompt": "a cat",
+          "size": "1K",
+          "model": "doubao-seedream-5-5-261028"
+        },
+        "action": "text_to_image",
+        "rewriteModel": "doubao-seedream-5-5-261028",
+        "responseType": "json"
+      }
+    },
+    {
+      "name": "new_api: video request",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "prompt": "a boat",
+            "seconds": "4",
+            "images": [
+              "https://x/a.png"
+            ],
+            "metadata": {
+              "resolution": "480p"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "baseUrl": "http://middle.example:3000",
+          "apiKey": "sk-gw",
+          "authHeader": "Bearer sk-gw",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "http://middle.example:3000/byaiden_ark/api/v3/contents/generations/tasks",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer sk-gw"
+        },
+        "body": {
+          "model": "doubao-seedance-2-0-mini-260615",
+          "content": [
+            {
+              "type": "image_url",
+              "image_url": {
+                "url": "https://x/a.png"
+              }
+            },
+            {
+              "type": "text",
+              "text": "a boat"
+            }
+          ],
+          "resolution": "480p",
+          "duration": 4
+        },
+        "action": "image_to_video",
+        "rewriteModel": "doubao-seedance-2-0-mini-260615"
+      }
+    },
+    {
+      "name": "new_api: video query",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "taskId": "task_mid",
+          "baseUrl": "http://middle.example:3000",
+          "apiKey": "sk-gw",
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "upstream": {
+            "kind": "new_api"
+          }
+        }
+      ],
+      "expected": {
+        "url": "http://middle.example:3000/byaiden_ark/api/v3/contents/generations/tasks/task_mid",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer sk-gw"
+        }
+      }
+    },
+    {
+      "name": "new_api: video download",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "artifactKey": "video",
+          "upstreamTaskId": "task_mid",
+          "baseUrl": "http://middle.example:3000",
+          "apiKey": "sk-gw",
+          "data": {
+            "id": "cgt-1",
+            "status": "succeeded",
+            "content": {
+              "video_url": "https://cdn.example/v.mp4",
+              "resolution": "480p"
+            },
+            "usage": {
+              "completion_tokens": 40500,
+              "total_tokens": 40500
+            }
+          },
+          "clientRequest": {
+            "method": "GET"
+          },
+          "upstream": {
+            "kind": "new_api"
+          }
+        }
+      ],
+      "expected": {
+        "url": "http://middle.example:3000/v1/tasks/task_mid/artifacts/video/content",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer sk-gw"
+        }
+      }
+    },
+    {
+      "name": "empty key",
+      "hook": "checkKey",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "config": {}
+        },
+        " "
+      ],
+      "expected": {
+        "error": {
+          "en": "The key is empty.",
+          "zh": "Key 为空。"
+        }
+      }
+    },
+    {
+      "name": "good key",
+      "hook": "checkKey",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com/api/alt",
+          "config": {}
+        },
+        "abc-123"
+      ],
+      "expected": null
+    }
+  ]
+}

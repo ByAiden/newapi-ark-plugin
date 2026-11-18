@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "meta": "node scripts/gen_meta.mjs",
+    "golden": "node scripts/gen_golden.mjs"
+  }
+}

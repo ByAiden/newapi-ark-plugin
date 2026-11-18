@@ -1,0 +1,91 @@
+// Records hook outputs into test/golden.json for `new-api plugin test --fixture`.
+// Usage: node scripts/gen_golden.mjs [repo]  (default: the current directory)
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const repo = resolve(process.argv[2] || ".");
+const p = await import(pathToFileURL(repo + "/plugin.js").href);
+const BASE = "https://ark.cn-beijing.volces.com";
+const PREFIXED = BASE + "/api/alt";
+const cases = [];
+const drv = (requestBody, extra) => Object.assign({
+  requestBody, requestHeaders: { "Content-Type": "application/json" }, model: requestBody.model, upstreamModel: requestBody.model,
+  baseUrl: BASE, apiKey: "test-key", authHeader: "test-key", upstream: { kind: "vendor" }, config: {}, publicTaskId: "task_public",
+}, extra || {});
+function add(name, hook, args) {
+  const result = p[hook](...JSON.parse(JSON.stringify(args)));
+  cases.push({ name, hook, args, expected: JSON.parse(JSON.stringify(result === undefined ? null : result)) });
+}
+function addError(name, hook, args) {
+  try {
+    p[hook](...JSON.parse(JSON.stringify(args)));
+  } catch (e) {
+    cases.push({ name, hook, args, expectedError: e.message.slice(0, 60) });
+    return;
+  }
+  throw new Error("expected an error: " + name);
+}
+
+// Text addresses
+for (const path of ["/v1/chat/completions", "/v1/responses", "/v1/messages"]) {
+  const req = { path, upstreamPath: "", model: "doubao-seed-2-1-lite-260915", stream: false, body: { model: "doubao-seed-2-1-lite-260915" }, headers: {} };
+  add("default address " + path, "prepareRequest", [{ baseUrl: BASE, path, config: {} }, req]);
+  add("prefixed address " + path, "prepareRequest", [{ baseUrl: PREFIXED, path, config: {} }, req]);
+}
+addError("no address for an unknown path", "prepareRequest", [{ baseUrl: PREFIXED, path: "/v1/rerank", config: {} }, { path: "/v1/rerank", upstreamPath: "", model: "m", stream: false, body: {}, headers: {} }]);
+
+// Model list
+const list = JSON.stringify({ object: "list", data: [
+  { id: "doubao-seed-2-1-pro-260915", api_supported: { "chat/completions": true } },
+  { id: "doubao-seed3d-2-0-260328", api_supported: { "contents/generations": true } },
+] });
+add("model list on the default address", "convertResponse", [{ baseUrl: BASE, path: "/v1/models", config: {}, state: null }, { status: 200, headers: {}, body: list }]);
+add("model list on a prefixed address refetches from the prefix", "convertResponse", [{ baseUrl: PREFIXED, path: "/v1/models", config: {}, state: null }, { status: 404, headers: {}, body: "" }]);
+add("model list from the prefix", "convertResponse", [{ baseUrl: PREFIXED, path: "/v1/models", config: {}, state: { kind: "models" } }, { status: 200, headers: {}, body: list }]);
+
+// Embeddings
+const EMB = "doubao-embedding-vision-251215";
+const ectx = (state, base) => ({ baseUrl: base || BASE, path: "/v1/embeddings", config: {}, state: state || null });
+add("embedding request", "convertRequest", [ectx(), { model: EMB, stream: false, body: { model: EMB, input: ["a", "b"], dimensions: 1024 } }]);
+const est = p.convertRequest(ectx(null, PREFIXED), { model: EMB, stream: false, body: { model: EMB, input: ["a", "b"] } }).state;
+add("embedding chain step", "convertResponse", [ectx(est, PREFIXED), { status: 200, headers: {}, body: JSON.stringify({ data: { embedding: [0.5] }, usage: { total_tokens: 2 } }) }]);
+addError("embedding token arrays", "convertRequest", [ectx(), { model: EMB, stream: false, body: { model: EMB, input: [[1, 2]] } }]);
+
+// Images
+const img = { model: "doubao-seedream-5-5-261028", prompt: "a cat", size: "1K" };
+add("seedream request on a prefixed channel goes to the host", "buildSubmitRequest", [drv(img, { baseUrl: PREFIXED })]);
+add("seedream reservation", "extractUsage", [drv(img)]);
+const imgReply = { model: img.model, created: 1, data: [{ url: "https://cdn.example/1.png", size: "1024x1024" }], usage: { generated_images: 1, input_images: 0 } };
+add("seedream reply completes immediately", "parseSubmitResponse", [drv(img), { statusCode: 200, headers: {}, body: imgReply }]);
+add("seedream settles per tier", "extractUsageOnComplete", [{ model: img.model, upstreamModel: img.model }, { status: "SUCCESS" }, imgReply]);
+addError("seedream 5.5 rejects 4K", "buildSubmitRequest", [drv(Object.assign({}, img, { size: "4K" }))]);
+
+// Video
+const vid = { model: "doubao-seedance-2-0-mini-260615", prompt: "a boat", seconds: "4", images: ["https://x/a.png"], metadata: { resolution: "480p" } };
+add("seedance request on a prefixed channel goes to the host", "buildSubmitRequest", [drv(vid, { baseUrl: PREFIXED })]);
+add("seedance reservation", "extractUsage", [drv(vid)]);
+addError("seedance mini rejects 1080p", "buildSubmitRequest", [drv(Object.assign({}, vid, { metadata: { resolution: "1080p" } }))]);
+add("seedance submit reply", "parseSubmitResponse", [drv(vid), { statusCode: 200, headers: {}, body: { id: "cgt-1" } }]);
+const q = { taskId: "cgt-1", baseUrl: BASE, apiKey: "test-key", model: vid.model, upstreamModel: vid.model, upstream: { kind: "vendor" } };
+add("seedance query", "buildQueryRequest", [q]);
+const done = { id: "cgt-1", status: "succeeded", content: { video_url: "https://cdn.example/v.mp4", resolution: "480p" }, usage: { completion_tokens: 40500, total_tokens: 40500 } };
+add("seedance running", "parseTaskResult", [q, { id: "cgt-1", status: "running" }, { status: 200, headers: {} }]);
+add("seedance succeeded", "parseTaskResult", [q, done, { status: 200, headers: {} }]);
+add("seedance settles on completion tokens", "extractUsageOnComplete", [q, { status: "SUCCESS" }, done]);
+add("seedance artifacts", "listArtifacts", [{ status: "SUCCESS", model: vid.model, upstreamModel: vid.model, data: done }]);
+add("seedance download", "buildContentRequest", [{ artifactKey: "video", baseUrl: BASE, apiKey: "k", model: vid.model, data: done, clientRequest: { method: "GET" }, upstream: { kind: "vendor" } }]);
+
+// Another New API gateway
+const GW = "http://middle.example:3000";
+const gw = (body) => drv(body, { baseUrl: GW, apiKey: "sk-gw", authHeader: "Bearer sk-gw", upstream: { kind: "new_api" } });
+add("new_api: image request", "buildSubmitRequest", [gw(img)]);
+add("new_api: video request", "buildSubmitRequest", [gw(vid)]);
+add("new_api: video query", "buildQueryRequest", [Object.assign({}, q, { baseUrl: GW, apiKey: "sk-gw", upstream: { kind: "new_api" }, taskId: "task_mid" })]);
+add("new_api: video download", "buildContentRequest", [{ artifactKey: "video", upstreamTaskId: "task_mid", baseUrl: GW, apiKey: "sk-gw", data: done, clientRequest: { method: "GET" }, upstream: { kind: "new_api" } }]);
+
+add("empty key", "checkKey", [{ baseUrl: BASE, config: {} }, " "]);
+add("good key", "checkKey", [{ baseUrl: PREFIXED, config: {} }, "abc-123"]);
+
+writeFileSync(repo + "/test/golden.json", JSON.stringify({ unixNow: 1794880000, cases }, null, 2) + "\n");
+console.log("cases:", cases.length);
