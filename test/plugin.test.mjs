@@ -424,3 +424,138 @@ test("hooks do not mutate their arguments", () => {
   assert.throws(() => videoDecode({model:VID,prompt:"x",seconds:[4]}), /seconds/);
   assert.throws(() => videoDecode({model:VID,prompt:"x",images:{}}), /images/);
  });
+
+// --- upstream type: OpenAI-compatible relay ---------------------------------
+
+const RELAY = "https://relay.example.com/openai";
+const RELAY_CONFIG = { upstreamType: "openai" };
+const relayDriver = (requestBody, extra) => driver(requestBody, Object.assign({ baseUrl: RELAY, config: RELAY_CONFIG }, extra || {}));
+const relayCtx = (path, state) => deepFreeze({ baseUrl: RELAY, path: path, config: RELAY_CONFIG, state: state === undefined ? null : state });
+const RELAY_IMG = "doubao-seedream-5-0-flash-260915";
+
+test("upstream type channel setting", () => {
+  const field = meta.channelConfig.properties.upstreamType;
+  assert.equal(meta.channelConfig.type, "object");
+  assert.equal(field.type, "string");
+  assert.deepEqual(field.enum, ["ark", "openai"]);
+  assert.equal(field.default, "ark");
+  assert.equal(field.enumTitles.length, field.enum.length);
+  for (const text of [field.title, field.description].concat(field.enumTitles)) assert.ok(text.en && text.zh);
+  assert.equal(plugin.upstreamType({ config: {} }), "ark");
+  assert.equal(plugin.upstreamType({}), "ark");
+  assert.equal(plugin.upstreamType({ config: { upstreamType: "ark" } }), "ark");
+  assert.equal(plugin.upstreamType({ config: { upstreamType: "bogus" } }), "ark");
+  assert.equal(plugin.upstreamType({ config: RELAY_CONFIG }), "openai");
+});
+
+test("the Ark upstream type behaves exactly like no setting", () => {
+  const img = { model: IMG, prompt: "a cat", size: "2K" };
+  const vid = { model: VID, prompt: "a boat", seconds: "4", metadata: { resolution: "480p" } };
+  for (const base of [BASE, PREFIXED]) {
+    const ark = { config: { upstreamType: "ark" }, baseUrl: base };
+    const none = { config: {}, baseUrl: base };
+    for (const path of TEXT_PATHS) {
+      const req = { path: path, upstreamPath: "", model: "m", stream: false, body: { model: "m" }, headers: {} };
+      assert.deepEqual(prepareRequest(Object.assign({ path: path }, ark), req), prepareRequest(Object.assign({ path: path }, none), req));
+    }
+    assert.deepEqual(buildSubmitRequest(driver(img, ark)), buildSubmitRequest(driver(img, none)));
+    assert.deepEqual(buildSubmitRequest(driver(vid, ark)), buildSubmitRequest(driver(vid, none)));
+    assert.deepEqual(extractUsage(driver(vid, ark)), extractUsage(driver(vid, none)));
+    assert.deepEqual(checkKey(ark, "abc"), checkKey(none, "abc"));
+  }
+});
+
+test("relay: text requests go to the relay's OpenAI paths", () => {
+  for (const path of ["/v1/chat/completions", "/v1/responses", "/v1/messages"]) {
+    const req = deepFreeze({ path: path, upstreamPath: "", model: "doubao-seed-2-1-lite-260915", stream: true, body: { model: "doubao-seed-2-1-lite-260915" }, headers: {} });
+    assert.deepEqual(prepareRequest(relayCtx(path), req), { url: RELAY + path });
+    assert.deepEqual(prepareRequest(deepFreeze({ baseUrl: "http://relay.local:8080/", path: path, config: RELAY_CONFIG }), req), { url: "http://relay.local:8080" + path });
+  }
+  assert.throws(() => prepareRequest(relayCtx("/v1/rerank"), { path: "/v1/rerank", body: {} }), /relay address/);
+});
+
+test("relay: embeddings pass through unchanged and keep the relay's usage", () => {
+  const body = { model: EMB, input: ["a", "b"], encoding_format: "float", dimensions: 512 };
+  const req = convertRequest(relayCtx("/v1/embeddings"), deepFreeze({ model: EMB, stream: false, body: body }));
+  assert.deepEqual(req, { url: RELAY + "/v1/embeddings", method: "POST", body: body, stream: false, state: { kind: "relay" } });
+  const mapped = convertRequest(relayCtx("/v1/embeddings"), deepFreeze({ model: "upstream-emb", stream: false, body: body }));
+  assert.equal(mapped.body.model, "upstream-emb");
+  const reply = { object: "list", model: EMB, data: [{ object: "embedding", index: 0, embedding: [0.1] }, { object: "embedding", index: 1, embedding: [0.2] }], usage: { prompt_tokens: 7, total_tokens: 7 } };
+  assert.deepEqual(convertResponse(relayCtx("/v1/embeddings", req.state), { status: 200, headers: {}, body: JSON.stringify(reply) }), { body: reply, contentType: "application/json" });
+  const err = convertResponse(relayCtx("/v1/embeddings", req.state), { status: 429, headers: {}, body: JSON.stringify({ error: { message: "slow down", code: "rate_limit" } }) });
+  assert.deepEqual(err, { error: { status: 429, message: "relay: slow down", type: "upstream_error", code: "rate_limit" } });
+  assert.equal(convertResponse(relayCtx("/v1/embeddings", req.state), { status: 200, headers: {}, body: "oops" }).error.status, 502);
+});
+
+test("relay: fetch models returns the relay's list as it is", () => {
+  const first = convertResponse(relayCtx("/v1/models"), { status: 404, headers: {}, body: "" });
+  assert.deepEqual(first, { next: { url: RELAY + "/v1/models", method: "GET" }, state: { kind: "models" } });
+  const list = JSON.stringify({ object: "list", data: [{ id: "gpt-x" }, { id: "doubao-seedance-2-0-260128" }, { id: "gpt-x" }, { id: "" }] });
+  const got = convertResponse(relayCtx("/v1/models", { kind: "models" }), { status: 200, headers: {}, body: list });
+  assert.deepEqual(got.body.data.map((m) => m.id), ["gpt-x", "doubao-seedance-2-0-260128"]);
+  assert.ok(got.body.data.every((m) => m.owned_by === "openai-compatible"));
+  const denied = convertResponse(relayCtx("/v1/models", { kind: "models" }), { status: 401, headers: {}, body: JSON.stringify({ error: { message: "bad key" } }) });
+  assert.equal(denied.error.status, 401);
+  assert.match(denied.error.message, /bad key/);
+});
+
+test("relay: images go to the relay's OpenAI image path with the model unchanged", () => {
+  const reqBody = { model: RELAY_IMG, prompt: "a cat", size: "1K" };
+  const built = buildSubmitRequest(relayDriver(reqBody));
+  assert.equal(built.url, RELAY + "/v1/images/generations");
+  assert.equal(built.headers.Authorization, "Bearer test-key");
+  assert.deepEqual(built.body, buildSubmitRequest(driver(reqBody)).body);
+  assert.equal(built.body.model, RELAY_IMG);
+  assert.equal(built.responseType, undefined);
+  const mapped = buildSubmitRequest(relayDriver(reqBody, { upstreamModel: "relay-seedream" }));
+  assert.equal(mapped.body.model, "relay-seedream");
+  assert.throws(() => buildSubmitRequest(relayDriver(Object.assign({}, reqBody, { stream: true }))), /stream is not supported/);
+  assert.deepEqual(extractUsage(relayDriver(reqBody)), extractUsage(driver(reqBody)));
+});
+
+test("relay: image replies without sizes settle at the requested tier", () => {
+  const reply = { created: 1, data: [{ url: "https://cdn.example/1.png" }, { b64_json: "AAAA" }], usage: { total_tokens: 10 } };
+  for (const [size, facts] of [["1K", { images_up_to_1_5k: 2, images_above_1_5k: 0 }], ["2K", { images_up_to_1_5k: 0, images_above_1_5k: 2 }], ["1600x1600", { images_up_to_1_5k: 2, images_above_1_5k: 0 }]]) {
+    const ctx = relayDriver({ model: RELAY_IMG, prompt: "a cat", size: size });
+    const parsed = parseSubmitResponse(ctx, deepFreeze({ statusCode: 200, headers: {}, body: reply }));
+    assert.deepEqual(parsed.immediate, { status: "SUCCESS", progress: "100%", url: "https://cdn.example/1.png" });
+    assert.deepEqual(extractUsageOnComplete(ctx, { status: "SUCCESS" }, parsed.taskData), facts, size);
+  }
+  const sized = { data: [{ url: "https://cdn.example/1.png", size: "2048x2048" }] };
+  const ctx = relayDriver({ model: RELAY_IMG, prompt: "a cat", size: "1K" });
+  assert.deepEqual(parseSubmitResponse(ctx, { statusCode: 200, headers: {}, body: sized }).taskData, sized);
+  assert.throws(() => parseSubmitResponse(ctx, { statusCode: 200, headers: {}, body: { data: [] } }), /no images/);
+});
+
+test("relay: Seedance video is refused before anything is reserved or sent", () => {
+  const vid = { model: VID, prompt: "a boat", seconds: "4" };
+  assert.throws(() => extractUsage(relayDriver(vid)), /not available .*OpenAI-compatible relay/);
+  assert.throws(() => buildSubmitRequest(relayDriver(vid)), /not available .*OpenAI-compatible relay/);
+  const nativeBody = { model: VID, vendorBody: { model: VID, content: [{ type: "text", text: "x" }] } };
+  assert.throws(() => buildSubmitRequest(relayDriver(nativeBody)), /not available/);
+});
+
+test("relay: another New API gateway keeps its own paths", () => {
+  const img = { model: IMG, prompt: "a cat", size: "2K" };
+  const vid = { model: VID, prompt: "a boat", seconds: "4" };
+  const viaGw = (body) => driver(body, { baseUrl: "http://middle.example:3000", apiKey: "sk-gw", authHeader: "Bearer sk-gw", upstream: { kind: "new_api" }, config: RELAY_CONFIG });
+  assert.deepEqual(buildSubmitRequest(viaGw(img)), buildSubmitRequest(gateway(img)));
+  assert.deepEqual(buildSubmitRequest(viaGw(vid)), buildSubmitRequest(gateway(vid)));
+});
+
+test("relay: checkKey wants the relay's address", () => {
+  for (const base of [BASE, "https://ark.cn-shanghai.volces.com", "https://volces.com:443/x"]) {
+    const res = checkKey({ baseUrl: base, config: RELAY_CONFIG }, "sk-relay");
+    assert.ok(res && res.error && /relay/.test(res.error.en) && res.error.zh, base);
+  }
+  assert.equal(checkKey({ baseUrl: RELAY, config: RELAY_CONFIG }, "sk-relay"), undefined);
+  assert.equal(checkKey({ baseUrl: "https://notvolces.com", config: RELAY_CONFIG }, "sk-relay"), undefined);
+  assert.ok(checkKey({ baseUrl: RELAY, config: RELAY_CONFIG }, " ").error);
+});
+
+test("relay hooks do not mutate their arguments", () => {
+  const img = relayDriver({ model: RELAY_IMG, prompt: "x", size: "1K" });
+  buildSubmitRequest(img);
+  parseSubmitResponse(img, deepFreeze({ statusCode: 200, headers: {}, body: { data: [{ url: "https://cdn.example/1.png" }] } }));
+  convertRequest(relayCtx("/v1/embeddings"), deepFreeze({ model: EMB, stream: false, body: { model: EMB, input: "a" } }));
+});

@@ -15,12 +15,14 @@ Serves Volcengine Ark (火山方舟) text, embedding, Seedream image and Seedanc
 - Images: OpenAI images (generations and edits) and Ark's own image endpoint, for Seedream 5.5, 5.0 pro, 5.0 flash and 4.0.
 - Video: OpenAI videos and Ark's own task endpoints, for Seedance 2.5, 2.5 flash, 2.0, 2.0 fast and 2.0 mini.
 
+The channel can also point at an OpenAI-compatible relay instead of Ark (see Upstream type).
+
 Requires new-api v1.0.0-rc.50 or later (provider plugins with usage profiles). The plugin key is `byaiden_ark`.
 
 ## Channel setup
 
 1. Install the plugin, then add ONE channel of type Task Plugin and bind it to this plugin. Selecting the plugin fills the channel model list with every model below.
-2. Key: an Ark API key from the Ark console (API Key management).
+2. Key: an Ark API key from the Ark console (API Key management). Upstream type (channel setting) stays `Volcengine Ark`; for a relay see Upstream type below.
 3. Base URL: leave it empty for the Ark API in Beijing (`https://ark.cn-beijing.volces.com`). The default paths are used:
 
 | Endpoint | Ark path |
@@ -39,6 +41,22 @@ Requires new-api v1.0.0-rc.50 or later (provider plugins with usage profiles). T
 6. Set prices (see Billing). The channel test sends a chat request; pick a text model for it.
 
 The built-in `doubao` plugin serves the same Seedance and Seedream models on the built-in Volcengine channel types. Both can be installed; the channel chosen for a request decides which plugin runs it.
+
+## Upstream type
+
+The channel setting **Upstream type** chooses where the channel sends requests:
+
+| | Volcengine Ark (default) | OpenAI-compatible relay |
+| --- | --- | --- |
+| Base URL | empty or the Ark host; a path is the text prefix (Channel setup step 3) | the relay root without `/v1`, for example `https://relay.example.com` |
+| Key | Ark API key | the relay's key, sent as `Authorization: Bearer` |
+| Text | the Ark paths above | the relay's `/v1/chat/completions`, `/v1/responses` and `/v1/messages`, body and model name as sent, streaming included |
+| Embeddings | Ark multimodal embeddings | the relay's `/v1/embeddings`, request as sent |
+| Images | Ark's `/api/v3/images/generations` | the relay's `/v1/images/generations` with the same body (Ark fields included); no streaming |
+| Video | Ark's task endpoints | not available: Seedance requests are refused with an error and not billed |
+| Fetch models | Ark's list, filtered, plus every image and video model | the relay's `/v1/models` list as it is |
+
+On a relay, text and embeddings are billed from the usage the relay reports, as on any OpenAI channel. Images use the same task facts and expressions as on Ark: OpenAI image replies carry no per-image size, so each delivered image is billed at the tier of the requested `size` (2K when none is sent), and `input_images` counts the reference images sent. Claude Messages needs a relay that serves `/v1/messages`. Saving a relay channel whose Base URL is an Ark address (`volces.com`) is refused with a message saying what to change. On a New API channel (Through another New API gateway) the setting does not apply.
 
 ## Models and endpoints
 
@@ -105,7 +123,7 @@ Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_ab
 | Model | Expression (CNY list price numbers) |
 | --- | --- |
 | `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("input_images") * 0.05)` |
-| `doubao-seedream-5-0-pro-260628` | `tier("base", (u("layer_decomposition") ? u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3 : u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6) + max(u("input_images") - 1, 0) * 0.02)` |
+| `doubao-seedream-5-0-pro-260628` | `u("layer_decomposition") == true ? tier("layers", u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3) : tier("base", u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6 + u("input_images") * 0.02)` |
 | `doubao-seedream-5-0-flash-260915` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.12)` |
 | `doubao-seedream-4-0-20260415` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.2)` |
 | `doubao-seedance-2-5-260628` | `tier("base", u("tokens") * (u("resolution") == "4k" ? (u("video_input") == "video" ? 19 : 31) : u("resolution") == "1080p" ? (u("video_input") == "video" ? 46 : 77) : (u("video_input") == "video" ? 42 : 70)) / 1000000)` |
@@ -114,7 +132,7 @@ Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_ab
 | `doubao-seedance-2-0-fast-260128` | `tier("base", u("tokens") * (u("video_input") == "video" ? 22 : 37) / 1000000)` |
 | `doubao-seedance-2-0-mini-260615` | `tier("base", u("tokens") * (u("video_input") == "video" ? 14 : 23) / 1000000)` |
 
-Seedream 5.0 pro charges reference images from the second one; Seedream 5.0 flash and 4.0 do not charge reference images. Ark bills Seedance tokens as (input video seconds + output seconds) × width × height × 24 / 1024, with a minimum when the input has a video; a 5-second 480p 16:9 video on Seedance 2.0 mini is about CNY 1.16.
+Each expression shows as a price table on the model marketplace. Seedream 5.0 pro charges reference images from the second one; its expression charges every reference image at 0.02 so that it can show as a table, which is CNY 0.02 more than Ark's list price for a request with reference images (layer decomposition takes exactly one input image, which is free, so the layers tier has no reference image price). Seedream 5.0 flash and 4.0 do not charge reference images. Ark bills Seedance tokens as (input video seconds + output seconds) × width × height × 24 / 1024, with a minimum when the input has a video; a 5-second 480p 16:9 video on Seedance 2.0 mini is about CNY 1.16.
 
 ## Example
 

@@ -13,12 +13,14 @@ locale: zh-CN
 - 图片：OpenAI 图片接口（生成与编辑）和方舟原生图片接口，支持 Seedream 5.5、5.0 pro、5.0 flash 和 4.0。
 - 视频：OpenAI 视频接口和方舟原生任务接口，支持 Seedance 2.5、2.5 flash、2.0、2.0 fast 和 2.0 mini。
 
+渠道也可以改为对接 OpenAI 兼容中转而非方舟（见“上游类型”）。
+
 需要 new-api v1.0.0-rc.50 或更高版本（支持 provider 插件与 usage profiles）。插件 key 为 `byaiden_ark`。
 
 ## 渠道设置
 
 1. 安装插件后，新建一个类型为“任务插件”的渠道并绑定本插件。选择插件后，渠道模型列表会填入下方全部模型。
-2. Key：方舟控制台“API Key 管理”中的方舟 API Key。
+2. Key：方舟控制台“API Key 管理”中的方舟 API Key。上游类型（渠道设置）保持“火山方舟”；对接中转见下方“上游类型”。
 3. Base URL：留空即使用北京地域的方舟 API（`https://ark.cn-beijing.volces.com`），使用以下默认路径：
 
 | 接口 | 方舟路径 |
@@ -37,6 +39,22 @@ locale: zh-CN
 6. 设置价格（见“计费”）。渠道测试会发送一条对话请求，请选择文本模型测试。
 
 内置的 `doubao` 插件在内置火山引擎渠道类型上提供同样的 Seedance 和 Seedream 模型。两者可以同时安装，请求选中哪个渠道就由哪个插件处理。
+
+## 上游类型
+
+渠道设置 **上游类型** 决定渠道把请求发往哪里：
+
+| | 火山方舟（默认） | OpenAI 兼容中转 |
+| --- | --- | --- |
+| Base URL | 留空或方舟主机；带路径时作为文本前缀（见渠道设置第 3 步） | 中转根地址，不带 `/v1`，例如 `https://relay.example.com` |
+| Key | 方舟 API Key | 中转的 Key，以 `Authorization: Bearer` 发送 |
+| 文本 | 上文的方舟路径 | 中转的 `/v1/chat/completions`、`/v1/responses` 和 `/v1/messages`，请求体和模型名原样发送，支持流式 |
+| 向量 | 方舟多模态向量 | 中转的 `/v1/embeddings`，请求原样发送 |
+| 图片 | 方舟 `/api/v3/images/generations` | 中转的 `/v1/images/generations`，请求体相同（含方舟字段）；不支持流式 |
+| 视频 | 方舟任务接口 | 不可用：Seedance 请求直接报错，不计费 |
+| 获取模型列表 | 方舟列表（过滤后）加全部图片和视频模型 | 中转 `/v1/models` 返回的列表，原样保留 |
+
+使用中转时，文本和向量按中转返回的 usage 计费，与普通 OpenAI 渠道相同。图片使用与方舟相同的任务计费字段和表达式：OpenAI 图片回复不含每张图的尺寸，因此每张交付的图片按请求的 `size` 所在档位计费（未传时为 2K），`input_images` 为发送的参考图数量。Claude Messages 需要中转支持 `/v1/messages`。中转渠道的 Base URL 若为方舟地址（`volces.com`），保存时会被拒绝并提示如何修改。在 New API 渠道上（见“经由另一个 New API 网关”）此设置不生效。
 
 ## 模型与接口
 
@@ -103,7 +121,7 @@ OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时�
 | 模型 | 表达式（人民币刊例价数字） |
 | --- | --- |
 | `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("input_images") * 0.05)` |
-| `doubao-seedream-5-0-pro-260628` | `tier("base", (u("layer_decomposition") ? u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3 : u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6) + max(u("input_images") - 1, 0) * 0.02)` |
+| `doubao-seedream-5-0-pro-260628` | `u("layer_decomposition") == true ? tier("layers", u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3) : tier("base", u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6 + u("input_images") * 0.02)` |
 | `doubao-seedream-5-0-flash-260915` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.12)` |
 | `doubao-seedream-4-0-20260415` | `tier("base", (u("images_up_to_1_5k") + u("images_above_1_5k")) * 0.2)` |
 | `doubao-seedance-2-5-260628` | `tier("base", u("tokens") * (u("resolution") == "4k" ? (u("video_input") == "video" ? 19 : 31) : u("resolution") == "1080p" ? (u("video_input") == "video" ? 46 : 77) : (u("video_input") == "video" ? 42 : 70)) / 1000000)` |
@@ -112,7 +130,7 @@ OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时�
 | `doubao-seedance-2-0-fast-260128` | `tier("base", u("tokens") * (u("video_input") == "video" ? 22 : 37) / 1000000)` |
 | `doubao-seedance-2-0-mini-260615` | `tier("base", u("tokens") * (u("video_input") == "video" ? 14 : 23) / 1000000)` |
 
-Seedream 5.0 pro 从第 2 张参考图起收费；Seedream 5.0 flash 和 4.0 不收参考图费用。方舟按（输入视频秒数 + 输出秒数）× 宽 × 高 × 24 / 1024 计算 Seedance token，输入含视频时有最低用量；Seedance 2.0 mini 生成 5 秒 480p 16:9 视频约 1.16 元。
+每条表达式都能在模型广场显示为价格表。Seedream 5.0 pro 从第 2 张参考图起收费；为了能显示为价格表，其表达式对每张参考图都按 0.02 计费，带参考图的请求比方舟刊例价多 0.02 元（图层拆分只接受 1 张输入图且该图免费，因此图层档不含参考图单价）。Seedream 5.0 flash 和 4.0 不收参考图费用。方舟按（输入视频秒数 + 输出秒数）× 宽 × 高 × 24 / 1024 计算 Seedance token，输入含视频时有最低用量；Seedance 2.0 mini 生成 5 秒 480p 16:9 视频约 1.16 元。
 
 ## 示例
 

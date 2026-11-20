@@ -14,7 +14,7 @@ const manifest = {
   apiVersion: 1,
   key: p.PLUGIN_KEY,
   name: { en: "Volcengine Ark", zh: "火山方舟" },
-  version: "1.0.0",
+  version: "1.1.0",
   // Kept from the current manifest (the GitHub login of the publisher).
   author: p.meta.author,
   description: {
@@ -47,7 +47,29 @@ const manifest = {
     { incoming_path: "/v1/embeddings", upstream_path: "/api/v3/embeddings/multimodal", converter: "plugin" },
     { incoming_path: "/v1/models", upstream_path: "/api/v3/models", converter: "plugin" },
   ],
-  keyHint: { en: "Volcengine Ark API key", zh: "火山方舟 API Key" },
+  channelConfig: {
+    type: "object",
+    properties: {
+      upstreamType: {
+        type: "string",
+        title: { en: "Upstream type", zh: "上游类型" },
+        description: {
+          en: "Volcengine Ark: the Base URL is Ark's (blank = https://ark.cn-beijing.volces.com). OpenAI-compatible relay: the Base URL is the root of a relay that speaks OpenAI's API; text, embeddings, the model list and images go there, Seedance video is refused.",
+          zh: "火山方舟：Base URL 为方舟地址（留空即 https://ark.cn-beijing.volces.com）。OpenAI 兼容中转：Base URL 填兼容 OpenAI 接口的中转根地址，文本、向量、模型列表和图片都发往该地址，Seedance 视频不可用。",
+        },
+        enum: ["ark", "openai"],
+        enumTitles: [
+          { en: "Volcengine Ark", zh: "火山方舟" },
+          { en: "OpenAI-compatible relay", zh: "OpenAI 兼容中转" },
+        ],
+        default: "ark",
+      },
+    },
+  },
+  keyHint: {
+    en: "Volcengine Ark API key, or the relay's key when Upstream type is OpenAI-compatible relay",
+    zh: "火山方舟 API Key；上游类型为 OpenAI 兼容中转时填中转的 Key",
+  },
 };
 
 // One property per line at the top level, nested values compact where short.

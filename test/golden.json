@@ -1185,6 +1185,400 @@
       }
     },
     {
+      "name": "relay address /v1/chat/completions",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/chat/completions",
+          "config": {
+            "upstreamType": "openai"
+          }
+        },
+        {
+          "path": "/v1/chat/completions",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://relay.example.com/openai/v1/chat/completions"
+      }
+    },
+    {
+      "name": "relay address /v1/responses",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/responses",
+          "config": {
+            "upstreamType": "openai"
+          }
+        },
+        {
+          "path": "/v1/responses",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://relay.example.com/openai/v1/responses"
+      }
+    },
+    {
+      "name": "relay address /v1/messages",
+      "hook": "prepareRequest",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/messages",
+          "config": {
+            "upstreamType": "openai"
+          }
+        },
+        {
+          "path": "/v1/messages",
+          "upstreamPath": "",
+          "model": "doubao-seed-2-1-lite-260915",
+          "stream": false,
+          "body": {
+            "model": "doubao-seed-2-1-lite-260915"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "url": "https://relay.example.com/openai/v1/messages"
+      }
+    },
+    {
+      "name": "relay embedding request",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/embeddings",
+          "config": {
+            "upstreamType": "openai"
+          },
+          "state": null
+        },
+        {
+          "model": "doubao-embedding-vision-251215",
+          "stream": false,
+          "body": {
+            "model": "doubao-embedding-vision-251215",
+            "input": [
+              "a",
+              "b"
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://relay.example.com/openai/v1/embeddings",
+        "method": "POST",
+        "body": {
+          "model": "doubao-embedding-vision-251215",
+          "input": [
+            "a",
+            "b"
+          ]
+        },
+        "stream": false,
+        "state": {
+          "kind": "relay"
+        }
+      }
+    },
+    {
+      "name": "relay embedding reply",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/embeddings",
+          "config": {
+            "upstreamType": "openai"
+          },
+          "state": {
+            "kind": "relay"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {},
+          "body": "{\"object\":\"list\",\"data\":[{\"object\":\"embedding\",\"index\":0,\"embedding\":[0.1]}],\"usage\":{\"prompt_tokens\":3,\"total_tokens\":3}}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "object": "embedding",
+              "index": 0,
+              "embedding": [
+                0.1
+              ]
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "total_tokens": 3
+          }
+        },
+        "contentType": "application/json"
+      }
+    },
+    {
+      "name": "relay model list refetches from /v1/models",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/models",
+          "config": {
+            "upstreamType": "openai"
+          },
+          "state": null
+        },
+        {
+          "status": 404,
+          "headers": {},
+          "body": ""
+        }
+      ],
+      "expected": {
+        "next": {
+          "url": "https://relay.example.com/openai/v1/models",
+          "method": "GET"
+        },
+        "state": {
+          "kind": "models"
+        }
+      }
+    },
+    {
+      "name": "relay model list as it is",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "path": "/v1/models",
+          "config": {
+            "upstreamType": "openai"
+          },
+          "state": {
+            "kind": "models"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {},
+          "body": "{\"object\":\"list\",\"data\":[{\"id\":\"gpt-x\"},{\"id\":\"doubao-seedance-2-0-260128\"}]}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "gpt-x",
+              "object": "model",
+              "owned_by": "openai-compatible"
+            },
+            {
+              "id": "doubao-seedance-2-0-260128",
+              "object": "model",
+              "owned_by": "openai-compatible"
+            }
+          ]
+        },
+        "contentType": "application/json"
+      }
+    },
+    {
+      "name": "relay image request",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-0-flash-260915",
+            "prompt": "a cat",
+            "size": "1K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-0-flash-260915",
+          "upstreamModel": "doubao-seedream-5-0-flash-260915",
+          "baseUrl": "https://relay.example.com/openai",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "openai"
+          },
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://relay.example.com/openai/v1/images/generations",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "prompt": "a cat",
+          "size": "1K",
+          "model": "doubao-seedream-5-0-flash-260915"
+        },
+        "action": "text_to_image",
+        "rewriteModel": "doubao-seedream-5-0-flash-260915"
+      }
+    },
+    {
+      "name": "relay image reply gets the requested size",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-0-flash-260915",
+            "prompt": "a cat",
+            "size": "1K"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-0-flash-260915",
+          "upstreamModel": "doubao-seedream-5-0-flash-260915",
+          "baseUrl": "https://relay.example.com/openai",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "openai"
+          },
+          "publicTaskId": "task_public"
+        },
+        {
+          "statusCode": 200,
+          "headers": {},
+          "body": {
+            "created": 1,
+            "data": [
+              {
+                "url": "https://cdn.example/1.png"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "task_public",
+        "taskData": {
+          "created": 1,
+          "data": [
+            {
+              "url": "https://cdn.example/1.png",
+              "size": "1024x1024"
+            }
+          ]
+        },
+        "immediate": {
+          "status": "SUCCESS",
+          "progress": "100%",
+          "url": "https://cdn.example/1.png"
+        }
+      }
+    },
+    {
+      "name": "relay refuses video",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "prompt": "a boat",
+            "seconds": "4",
+            "images": [
+              "https://x/a.png"
+            ],
+            "metadata": {
+              "resolution": "480p"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedance-2-0-mini-260615",
+          "upstreamModel": "doubao-seedance-2-0-mini-260615",
+          "baseUrl": "https://relay.example.com/openai",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "openai"
+          },
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "Seedance video is not available when the channel's upstream "
+    },
+    {
+      "name": "relay key on the relay address",
+      "hook": "checkKey",
+      "args": [
+        {
+          "baseUrl": "https://relay.example.com/openai",
+          "config": {
+            "upstreamType": "openai"
+          }
+        },
+        "sk-relay"
+      ],
+      "expected": null
+    },
+    {
+      "name": "relay key on the Ark address",
+      "hook": "checkKey",
+      "args": [
+        {
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "config": {
+            "upstreamType": "openai"
+          }
+        },
+        "sk-relay"
+      ],
+      "expected": {
+        "error": {
+          "en": "Upstream type is OpenAI-compatible relay: set the channel Base URL to the relay's address, not ark.cn-beijing.volces.com.",
+          "zh": "上游类型为 OpenAI 兼容中转：请把渠道 Base URL 填为中转地址，而不是 ark.cn-beijing.volces.com。"
+        }
+      }
+    },
+    {
       "name": "empty key",
       "hook": "checkKey",
       "args": [

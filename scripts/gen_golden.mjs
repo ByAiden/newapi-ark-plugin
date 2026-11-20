@@ -84,6 +84,25 @@ add("new_api: video request", "buildSubmitRequest", [gw(vid)]);
 add("new_api: video query", "buildQueryRequest", [Object.assign({}, q, { baseUrl: GW, apiKey: "sk-gw", upstream: { kind: "new_api" }, taskId: "task_mid" })]);
 add("new_api: video download", "buildContentRequest", [{ artifactKey: "video", upstreamTaskId: "task_mid", baseUrl: GW, apiKey: "sk-gw", data: done, clientRequest: { method: "GET" }, upstream: { kind: "new_api" } }]);
 
+// Upstream type: OpenAI-compatible relay
+const RELAY = "https://relay.example.com/openai";
+const RC = { upstreamType: "openai" };
+const relay = (body, extra) => drv(body, Object.assign({ baseUrl: RELAY, config: RC }, extra || {}));
+for (const path of ["/v1/chat/completions", "/v1/responses", "/v1/messages"]) {
+  const req = { path, upstreamPath: "", model: "doubao-seed-2-1-lite-260915", stream: false, body: { model: "doubao-seed-2-1-lite-260915" }, headers: {} };
+  add("relay address " + path, "prepareRequest", [{ baseUrl: RELAY, path, config: RC }, req]);
+}
+add("relay embedding request", "convertRequest", [{ baseUrl: RELAY, path: "/v1/embeddings", config: RC, state: null }, { model: EMB, stream: false, body: { model: EMB, input: ["a", "b"] } }]);
+add("relay embedding reply", "convertResponse", [{ baseUrl: RELAY, path: "/v1/embeddings", config: RC, state: { kind: "relay" } }, { status: 200, headers: {}, body: JSON.stringify({ object: "list", data: [{ object: "embedding", index: 0, embedding: [0.1] }], usage: { prompt_tokens: 3, total_tokens: 3 } }) }]);
+add("relay model list refetches from /v1/models", "convertResponse", [{ baseUrl: RELAY, path: "/v1/models", config: RC, state: null }, { status: 404, headers: {}, body: "" }]);
+add("relay model list as it is", "convertResponse", [{ baseUrl: RELAY, path: "/v1/models", config: RC, state: { kind: "models" } }, { status: 200, headers: {}, body: JSON.stringify({ object: "list", data: [{ id: "gpt-x" }, { id: "doubao-seedance-2-0-260128" }] }) }]);
+const rimg = { model: "doubao-seedream-5-0-flash-260915", prompt: "a cat", size: "1K" };
+add("relay image request", "buildSubmitRequest", [relay(rimg)]);
+add("relay image reply gets the requested size", "parseSubmitResponse", [relay(rimg), { statusCode: 200, headers: {}, body: { created: 1, data: [{ url: "https://cdn.example/1.png" }] } }]);
+addError("relay refuses video", "buildSubmitRequest", [relay(vid)]);
+add("relay key on the relay address", "checkKey", [{ baseUrl: RELAY, config: RC }, "sk-relay"]);
+add("relay key on the Ark address", "checkKey", [{ baseUrl: BASE, config: RC }, "sk-relay"]);
+
 add("empty key", "checkKey", [{ baseUrl: BASE, config: {} }, " "]);
 add("good key", "checkKey", [{ baseUrl: PREFIXED, config: {} }, "abc-123"]);
 

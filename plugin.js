@@ -15,6 +15,13 @@
 // never fall back to the default paths. Images and video always use the
 // default paths at the Base URL host.
 //
+// Upstream type (channel setting): "ark" (default) is the Ark API above.
+// "openai" is an OpenAI-compatible relay: the Base URL is the relay root and
+// text, embeddings, the model list and images go to its OpenAI paths
+// (/v1/chat/completions, /v1/responses, /v1/messages, /v1/embeddings,
+// /v1/models, /v1/images/generations) with the model name unchanged. Seedance
+// video is refused there: an OpenAI video reply carries no Ark billing tokens.
+//
 // Billing: text and embeddings are billed by new-api from the usage Ark
 // reports. Images and video are billed by task usage facts (Seedream images
 // per output tier and input images, Seedance billing tokens by resolution and
@@ -27,7 +34,7 @@ export const meta = {
   "apiVersion": 1,
   "key": "byaiden_ark",
   "name": { "en": "Volcengine Ark", "zh": "火山方舟" },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": {
     "en": "Volcengine Ark text, embedding, Seedream image and Seedance video models on one channel",
@@ -244,7 +251,26 @@ export const meta = {
     { "incoming_path": "/v1/embeddings", "upstream_path": "/api/v3/embeddings/multimodal", "converter": "plugin" },
     { "incoming_path": "/v1/models", "upstream_path": "/api/v3/models", "converter": "plugin" }
   ],
-  "keyHint": { "en": "Volcengine Ark API key", "zh": "火山方舟 API Key" }
+  "channelConfig": {
+    "type": "object",
+    "properties": {
+      "upstreamType": {
+        "type": "string",
+        "title": { "en": "Upstream type", "zh": "上游类型" },
+        "description": {
+          "en": "Volcengine Ark: the Base URL is Ark's (blank = https://ark.cn-beijing.volces.com). OpenAI-compatible relay: the Base URL is the root of a relay that speaks OpenAI's API; text, embeddings, the model list and images go there, Seedance video is refused.",
+          "zh": "火山方舟：Base URL 为方舟地址（留空即 https://ark.cn-beijing.volces.com）。OpenAI 兼容中转：Base URL 填兼容 OpenAI 接口的中转根地址，文本、向量、模型列表和图片都发往该地址，Seedance 视频不可用。"
+        },
+        "enum": ["ark", "openai"],
+        "enumTitles": [{"en": "Volcengine Ark", "zh": "火山方舟"},{"en": "OpenAI-compatible relay", "zh": "OpenAI 兼容中转"}],
+        "default": "ark"
+      }
+    }
+  },
+  "keyHint": {
+    "en": "Volcengine Ark API key, or the relay's key when Upstream type is OpenAI-compatible relay",
+    "zh": "火山方舟 API Key；上游类型为 OpenAI 兼容中转时填中转的 Key"
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -483,6 +509,27 @@ function mediaRoot(ctx) {
 function bearer(ctx) {
   return "Bearer " + ctx.apiKey;
 }
+
+// The channel setting: Ark's own API, or an OpenAI-compatible relay.
+export function upstreamType(ctx) {
+  const config = isObject(ctx && ctx.config) ? ctx.config : {};
+  return config.upstreamType === "openai" ? "openai" : "ark";
+}
+
+// A relay channel of this gateway (another New API gateway keeps its own paths).
+function viaRelay(ctx) {
+  return !viaGateway(ctx) && upstreamType(ctx) === "openai";
+}
+
+// The relay root: the Base URL as entered, OpenAI paths appended.
+export function relayUrl(baseUrl, clientPath) {
+  const base = splitBase(baseUrl);
+  return base.origin + base.path + clientPath;
+}
+
+const RELAY_IMAGE_PATH = "/v1/images/generations";
+const RELAY_VIDEO_ERROR = "Seedance video is not available when the channel's upstream type is OpenAI-compatible relay; use a channel with the Volcengine Ark upstream type";
+const RELAY_IMAGE_STREAM_ERROR = "stream is not supported when the channel's upstream type is OpenAI-compatible relay";
 
 // ---------------------------------------------------------------------------
 // Seedance and Seedream
@@ -845,6 +892,18 @@ function videoAction(content) {
 }
 
 export function buildSubmitRequest(ctx) {
+  if (imageTask(ctx) && viaRelay(ctx)) {
+    const converted = convertImage(ctx);
+    if (converted.body.stream === true) fail(RELAY_IMAGE_STREAM_ERROR);
+    return {
+      url: relayUrl(ctx.baseUrl, RELAY_IMAGE_PATH),
+      method: "POST",
+      headers: jsonHeaders(ctx),
+      body: converted.body,
+      action: converted.action,
+      rewriteModel: converted.body.model,
+    };
+  }
   if (imageTask(ctx)) {
     const converted = convertImage(ctx);
     const streaming = converted.body.stream === true;
@@ -858,6 +917,7 @@ export function buildSubmitRequest(ctx) {
       responseType: streaming ? "sse" : "json",
     };
   }
+  if (viaRelay(ctx)) fail(RELAY_VIDEO_ERROR);
   const req = ctx.requestBody || {};
   const resolution = videoResolution(ctx);
   if (req.vendorBody) {
@@ -915,8 +975,22 @@ export function parseSubmitEvent(ctx, event, previousState) {
   return { state: state, done: false };
 }
 
+// An OpenAI image reply has no per-image size: each delivered image gets the
+// requested size, so settlement prices it at the requested tier.
+function relayImageBody(ctx, body) {
+  if (!isObject(body) || !Array.isArray(body.data)) return body;
+  const size = convertImage(ctx).body.size;
+  const dims = imageSizePixels(size);
+  const preset = IMAGE_PRESET_PIXELS[trimmed(size).toUpperCase()];
+  const side = Math.round(Math.sqrt(preset || IMAGE_PRESET_PIXELS["2K"]));
+  const label = dims ? dims.width + "x" + dims.height : side + "x" + side;
+  return Object.assign({}, body, {
+    data: body.data.map((item) => (isObject(item) && !trimmed(item.size) && (trimmed(item.url) || trimmed(item.b64_json)) ? Object.assign({}, item, { size: label }) : item)),
+  });
+}
+
 export function parseSubmitResponse(ctx, resp) {
-  const body = resp && resp.body;
+  const body = imageTask(ctx) && viaRelay(ctx) ? relayImageBody(ctx, resp && resp.body) : resp && resp.body;
   if (imageTask(ctx)) {
     if (!isObject(body)) fail("invalid image generation response");
     const payloads = deliveredImages(body);
@@ -941,6 +1015,7 @@ export function extractUsage(ctx) {
     if (ctx.usagePurpose === "billing_ratios") return { image_count: facts.images_up_to_1_5k + facts.images_above_1_5k };
     return facts;
   }
+  if (viaRelay(ctx)) fail(RELAY_VIDEO_ERROR);
   if (ctx.usagePurpose === "billing_ratios") return null;
   const req = ctx.requestBody || {};
   const metadata = req.vendorBody || req.metadata || {};
@@ -1229,8 +1304,13 @@ function upstreamCode(parsed) {
   return isObject(parsed) && isObject(parsed.error) && parsed.error.code ? String(parsed.error.code) : undefined;
 }
 
-// Every text request goes to the address of its route for this Base URL.
+// Every text request goes to the address of its route for this Base URL; on
+// a relay, to the same OpenAI path under the relay root.
 export function prepareRequest(ctx, request) {
+  if (viaRelay(ctx)) {
+    if (!TEXT_PATHS[request.path]) fail("this plugin has no relay address for " + request.path);
+    return { url: relayUrl(ctx.baseUrl, request.path) };
+  }
   return { url: textUrl(ctx.baseUrl, request.path) };
 }
 
@@ -1256,6 +1336,19 @@ export function modelListReply(response, baseUrl) {
   // On the default API every image and video model of the plugin is served.
   if (!apiPrefix(baseUrl)) for (const id of Object.keys(IMAGE_MODELS).concat(Object.keys(VIDEO_MODELS))) if (ids.indexOf(id) < 0) ids.push(id);
   return { body: { object: "list", data: ids.map((id) => ({ id: id, object: "model", owned_by: "volcengine" })) }, contentType: "application/json" };
+}
+
+// A relay's OpenAI model list, kept as it is.
+export function relayModelListReply(response) {
+  const parsed = typeof response.body === "string" ? parseJSON(response.body) : null;
+  const list = isObject(parsed) && Array.isArray(parsed.data) ? parsed.data : null;
+  if (!list) return convertError(502, "the relay returned an unreadable model list");
+  const ids = [];
+  for (const item of list) {
+    const id = isObject(item) && typeof item.id === "string" ? item.id.trim() : "";
+    if (id && ids.indexOf(id) < 0) ids.push(id);
+  }
+  return { body: { object: "list", data: ids.map((id) => ({ id: id, object: "model", owned_by: "openai-compatible" })) }, contentType: "application/json" };
 }
 
 const MAX_EMBEDDING_INPUTS = 33;
@@ -1286,6 +1379,11 @@ export function buildEmbeddingRequests(body, model) {
 export function convertRequest(ctx, request) {
   const model = trimmed(request && request.model) || trimmed(request && request.body && request.body.model);
   if (!model) fail("model is required");
+  if (ctx.path === EMBEDDINGS_PATH && viaRelay(ctx)) {
+    // OpenAI embeddings pass to the relay as sent; its usage bills the request.
+    if (!isObject(request.body)) fail("request body must be an object");
+    return { url: relayUrl(ctx.baseUrl, EMBEDDINGS_PATH), method: "POST", body: Object.assign({}, request.body, { model: model }), stream: false, state: { kind: "relay" } };
+  }
   if (ctx.path === EMBEDDINGS_PATH) {
     const bodies = buildEmbeddingRequests(request.body, model);
     return { url: textUrl(ctx.baseUrl, EMBEDDINGS_PATH), method: "POST", body: bodies[0], stream: false, state: { kind: "embeddings", model: model, pending: bodies.slice(1), data: [], tokens: 0 } };
@@ -1314,6 +1412,18 @@ export function convertResponse(ctx, response) {
   const status = response.status;
   const text = response.body !== undefined ? response.body : "";
   const parsed = typeof text === "string" ? parseJSON(text) : null;
+  if (ctx.path === MODELS_PATH && viaRelay(ctx)) {
+    // The host fetches <Base URL>/api/v3/models; the relay's list is at /v1/models.
+    if (state.kind !== "models") return { next: { url: relayUrl(ctx.baseUrl, MODELS_PATH), method: "GET" }, state: { kind: "models" } };
+    if (status < 200 || status >= 300) return convertError(status >= 400 && status <= 599 ? status : 502, "relay model list request failed with status " + status + ": " + upstreamMessage(parsed, text), upstreamCode(parsed));
+    return relayModelListReply(response);
+  }
+  if (state.kind === "relay") {
+    if (status < 200 || status >= 300) return convertError(status >= 400 && status <= 599 ? status : 502, "relay: " + upstreamMessage(parsed, text), upstreamCode(parsed));
+    if (!isObject(parsed)) return convertError(502, "the relay returned an unreadable reply");
+    if (isObject(parsed.error)) return convertError(502, "relay: " + upstreamMessage(parsed, text), upstreamCode(parsed));
+    return { body: parsed, contentType: "application/json" };
+  }
   if (ctx.path === MODELS_PATH) {
     // The host fetches <Base URL>/api/v3/models; any other Base URL takes the
     // list from the address of its own prefix instead.
@@ -1340,5 +1450,15 @@ export function checkKey(ctx, key) {
   if (/\s/.test(value)) return { error: { en: "The key must not contain spaces.", zh: "Key 不能包含空格。" } };
   if (!/^https?:\/\/[^/?#]+[^?#]*$/i.test(String((ctx && ctx.baseUrl) || "").trim()))
     return { error: { en: "The Base URL must be an http(s) address without query.", zh: "Base URL 必须是不带查询参数的 http(s) 地址。" } };
+  if (upstreamType(ctx) === "openai") {
+    const host = splitBase(ctx.baseUrl).origin.replace(/^https?:\/\//i, "").replace(/:\d+$/, "").toLowerCase();
+    if (host === "volces.com" || /\.volces\.com$/.test(host))
+      return {
+        error: {
+          en: "Upstream type is OpenAI-compatible relay: set the channel Base URL to the relay's address, not " + host + ".",
+          zh: "上游类型为 OpenAI 兼容中转：请把渠道 Base URL 填为中转地址，而不是 " + host + "。",
+        },
+      };
+  }
   return undefined;
 }
