@@ -1,7 +1,7 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.1.0"
+version: "1.1.1"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
@@ -9,12 +9,8 @@ translations:
 
 # Changelog
 
-## [1.1.0]
+## [1.1.1]
 
-### Added
+### Fixed
 
-- An Upstream type channel setting: `Volcengine Ark` (default, unchanged) or `OpenAI-compatible relay`. On a relay, text (chat completions, Responses, Claude Messages), embeddings and images go to the relay's OpenAI paths with the model name unchanged, Fetch models returns the relay's list, text and embeddings are billed from the relay's usage and images by the same task facts; Seedance video is refused with an error.
-
-### Changed
-
-- The README price expression for `doubao-seedream-5-0-pro-260628` now shows as a price table on the model marketplace. It charges every reference image, so a request with reference images costs CNY 0.02 more than Ark's list price.
+- The README price expressions for `doubao-seedream-5-0-flash-260915`, `doubao-seedream-4-0-20260415`, `doubao-seedance-2-5-260628`, `doubao-seedance-2-5-flash-261115`, `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` now display as price tables on the model marketplace (one term per image field; Seedance as a chain of tiers per resolution and reference video). Billing is unchanged.
