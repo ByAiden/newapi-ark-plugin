@@ -9,6 +9,7 @@ const {
   buildSubmitRequest, parseSubmitResponse, parseSubmitEvent, extractUsage, extractUsageOnSubmit, extractUsageOnComplete,
   buildQueryRequest, parseTaskResult, listArtifacts, buildContentRequest, native, protocols,
   convertRequest, convertResponse, convertStreamEvent, prepareRequest, checkKey, textUrl, apiPrefix, servedModel, estimateTokens,
+  seedreamUsageSchema,
 } = plugin;
 
 const ROOT = new URL("../", import.meta.url);
@@ -251,7 +252,7 @@ test("openai image request goes to the Ark host, whatever the Base URL path", ()
     assert.equal(built.headers.Authorization, "Bearer test-key");
     assert.deepEqual(built.body, { model: IMG, prompt: "a cat", size: "1K", watermark: false });
   }
-  assert.deepEqual(extractUsage(driver(intent.requestBody)), { images_up_to_1_5k: 1, images_above_1_5k: 0, input_images: 0, layer_decomposition: false });
+  assert.deepEqual(extractUsage(driver(intent.requestBody)), { images_up_to_1_5k: 1, images_above_1_5k: 0, input_images: 0, layer_decomposition: false, images_above_4_63m: 0 });
   assert.deepEqual(extractUsage(driver(intent.requestBody, { usagePurpose: "billing_ratios" })), { image_count: 1 });
 });
 
@@ -271,7 +272,7 @@ test("image reply completes immediately and settles per delivered tier", () => {
   const parsed = parseSubmitResponse(driver(reqBody), { statusCode: 200, headers: {}, body: body });
   assert.deepEqual(parsed.immediate, { status: "SUCCESS", progress: "100%", url: "https://cdn.example/1.png" });
   assert.equal(parsed.taskId, "task_public");
-  assert.deepEqual(extractUsageOnComplete(driver(reqBody), { status: "SUCCESS" }, body), { images_up_to_1_5k: 0, images_above_1_5k: 1, input_images: 1 });
+  assert.deepEqual(extractUsageOnComplete(driver(reqBody), { status: "SUCCESS" }, body), { images_up_to_1_5k: 0, images_above_1_5k: 1, images_above_4_63m: 0, input_images: 1 });
   assert.deepEqual(extractUsageOnSubmit(driver(reqBody), body), { image_count: 1 });
   assert.throws(() => parseSubmitResponse(driver(reqBody), { statusCode: 200, headers: {}, body: { data: [], error: { code: "OutputImageSensitiveContentDetected", message: "blocked" } } }), /OutputImageSensitive/);
   const task = { status: "SUCCESS", model: IMG, upstreamModel: IMG, data: body };
@@ -284,6 +285,53 @@ test("streamed image events keep what settles the request", () => {
   let state = parseSubmitEvent({}, { data: JSON.stringify({ type: "image_generation.partial_succeeded", image_index: 0, url: "https://cdn/1.png", size: "1024x1024" }) }, null).state;
   state = parseSubmitEvent({}, { data: JSON.stringify({ type: "image_generation.completed", usage: { generated_images: 1 } }) }, state).state;
   assert.deepEqual(parseSubmitEvent({}, { data: "[DONE]" }, state), { state: { data: [{ image_index: 0, size: "1024x1024", url: "https://cdn/1.png" }], usage: { generated_images: 1 } }, done: true });
+});
+
+test("Seedream pixel bounds: 5.5 8,294,400 accepted / 8,294,401 rejected, 5.0 and 4.0 unchanged", () => {
+  const usage = (model, size) => extractUsage(driver({ model: model, prompt: "x", size: size }, { model: model, upstreamModel: model }));
+  // 8,294,400 = 3840x2160 = 2880x2880. 8,294,401 only factors as 601x13801 and wider (ratio > 16), so the
+  // nearest in-ratio size above the ceiling, 2881x2880 (8,297,280), is checked too.
+  assert.deepEqual(usage(IMG, "3840x2160"), { images_up_to_1_5k: 0, images_above_1_5k: 1, input_images: 0, layer_decomposition: false, images_above_4_63m: 1 });
+  assert.equal(usage(IMG, "2880x2880").images_above_4_63m, 1);
+  assert.equal(usage(IMG, "2881x2879").images_above_4_63m, 1);
+  assert.throws(() => usage(IMG, "601x13801"), /outside the model's pixel/);
+  assert.throws(() => usage(IMG, "2881x2880"), /outside the model's pixel/);
+  assert.equal(IMAGE_MODELS[IMG].maxPixels, 8294400);
+  for (const model of ["doubao-seedream-5-0-pro-260628", "doubao-seedream-5-0-flash-260915"]) {
+    assert.equal(IMAGE_MODELS[model].maxPixels, 4624220);
+    assert.throws(() => usage(model, "2880x1620"), /outside the model's pixel/, model);
+    assert.deepEqual(usage(model, "2150x2150"), { images_up_to_1_5k: 0, images_above_1_5k: 1, input_images: 0, layer_decomposition: false }, model);
+  }
+  const v4 = "doubao-seedream-4-0-20260415";
+  assert.equal(IMAGE_MODELS[v4].maxPixels, 16777216);
+  assert.equal("images_above_4_63m" in usage(v4, "3840x2160"), false);
+  assert.equal("images_above_4_63m" in seedreamUsageSchema(IMAGE_MODELS[v4]), false);
+  assert.equal("images_above_4_63m" in seedreamUsageSchema(IMAGE_MODELS["doubao-seedream-5-0-pro-260628"]), false);
+  assert.ok(seedreamUsageSchema(IMAGE_MODELS[IMG]).images_above_4_63m);
+});
+
+test("Seedream 5.5 tier boundaries: 2,610,000 and 4,630,000 belong to the lower tier", () => {
+  const settle = (sizes) => extractUsageOnComplete(driver({ model: IMG, prompt: "x" }), { status: "SUCCESS" },
+    { data: sizes.map((size, i) => ({ url: "https://cdn.example/" + i + ".png", size: size })), usage: { generated_images: sizes.length, input_images: 0 } });
+  assert.deepEqual(settle(["2610000x1"]), { images_up_to_1_5k: 1, images_above_1_5k: 0, images_above_4_63m: 0, input_images: 0 });
+  assert.deepEqual(settle(["2610001x1"]), { images_up_to_1_5k: 0, images_above_1_5k: 1, images_above_4_63m: 0, input_images: 0 });
+  assert.deepEqual(settle(["4630000x1"]), { images_up_to_1_5k: 0, images_above_1_5k: 1, images_above_4_63m: 0, input_images: 0 });
+  assert.deepEqual(settle(["4630001x1"]), { images_up_to_1_5k: 0, images_above_1_5k: 1, images_above_4_63m: 1, input_images: 0 });
+  // Submit-time estimates for custom sizes and presets.
+  const est = (size) => extractUsage(driver({ model: IMG, prompt: "x", size: size }));
+  assert.equal(est("2000x2315").images_above_4_63m, 0); // 4,630,000
+  assert.equal(est("2000x2316").images_above_4_63m, 1); // 4,632,000
+  for (const preset of ["1K", "1.5K", "2K"]) assert.equal(est(preset).images_above_4_63m, 0, preset);
+  assert.equal(extractUsage(driver({ model: IMG, prompt: "x" })).images_above_4_63m, 0, "default 2K");
+});
+
+test("Seedream 5.5 layer decomposition settles each layer at its own tier", () => {
+  const reqBody = { model: IMG, image: ["https://x/a.png"], layer_decomposition: true, size: "auto" };
+  const reserved = extractUsage(driver(reqBody));
+  assert.equal(reserved.images_above_4_63m, 0);
+  const sizes = ["3840x2160", "2048x2048", "1536x1536", "1024x1024", "2880x2880"];
+  const body = { data: sizes.map((size, i) => ({ url: "https://cdn.example/l" + i + ".png", size: size })), usage: { generated_images: 5, input_images: 1 } };
+  assert.deepEqual(extractUsageOnComplete(driver(reqBody), { status: "SUCCESS" }, body), { images_up_to_1_5k: 2, images_above_1_5k: 3, images_above_4_63m: 2, input_images: 1 });
 });
 
 // --- video ---------------------------------------------------------------------

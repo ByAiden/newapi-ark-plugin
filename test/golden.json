@@ -526,7 +526,8 @@
         "images_up_to_1_5k": 1,
         "images_above_1_5k": 0,
         "input_images": 0,
-        "layer_decomposition": false
+        "layer_decomposition": false,
+        "images_above_4_63m": 0
       }
     },
     {
@@ -624,6 +625,7 @@
       "expected": {
         "images_up_to_1_5k": 1,
         "images_above_1_5k": 0,
+        "images_above_4_63m": 0,
         "input_images": 0
       }
     },
@@ -653,6 +655,134 @@
         }
       ],
       "expectedError": "size must be one of 1K, 1.5K, 2K or width x height pixels"
+    },
+    {
+      "name": "seedream 5.5 3840x2160 reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "3840x2160"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "images_up_to_1_5k": 0,
+        "images_above_1_5k": 1,
+        "input_images": 0,
+        "layer_decomposition": false,
+        "images_above_4_63m": 1
+      }
+    },
+    {
+      "name": "seedream 5.5 settles three tiers",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028"
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "model": "doubao-seedream-5-5-261028",
+          "created": 1,
+          "data": [
+            {
+              "url": "https://cdn.example/1.png",
+              "size": "3840x2160"
+            },
+            {
+              "url": "https://cdn.example/2.png",
+              "size": "2048x2048"
+            },
+            {
+              "url": "https://cdn.example/3.png",
+              "size": "1024x1024"
+            }
+          ],
+          "usage": {
+            "generated_images": 3,
+            "input_images": 1
+          }
+        }
+      ],
+      "expected": {
+        "images_up_to_1_5k": 1,
+        "images_above_1_5k": 2,
+        "images_above_4_63m": 1,
+        "input_images": 1
+      }
+    },
+    {
+      "name": "seedream 5.5 rejects above 8,294,400 pixels",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-5-261028",
+            "prompt": "a cat",
+            "size": "2881x2880"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-5-261028",
+          "upstreamModel": "doubao-seedream-5-5-261028",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "size is outside the model's pixel and aspect-ratio limits"
+    },
+    {
+      "name": "seedream 5.0 pro keeps 4,624,220 pixels",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "doubao-seedream-5-0-pro-260628",
+            "prompt": "a cat",
+            "size": "3840x2160"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "doubao-seedream-5-0-pro-260628",
+          "upstreamModel": "doubao-seedream-5-0-pro-260628",
+          "baseUrl": "https://ark.cn-beijing.volces.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "size is outside the model's pixel and aspect-ratio limits"
     },
     {
       "name": "seedance request on a prefixed channel goes to the host",

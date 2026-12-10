@@ -1,14 +1,19 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.1.1"
+version: "1.2.0"
 locale: "zh-CN"
 ---
 
 # Changelog
 
-## [1.1.1]
+## [1.2.0]
 
-### Fixed
+### Added
 
-- README 中 `doubao-seedream-5-0-flash-260915`、`doubao-seedream-4-0-20260415`、`doubao-seedance-2-5-260628`、`doubao-seedance-2-5-flash-261115`、`doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`、`doubao-seedance-2-0-mini-260615` 的价格表达式改为可在模型广场显示为价格表的写法（每个图片字段单独一项；Seedance 按分辨率和参考视频拆成分档）。计费不变。
+- `doubao-seedream-5-5-261028` 自定义尺寸上限提高到 8,294,400 像素（例如 `2880x2880`、`3840x2160`；原为 4,624,220）。预设仍为 `1K`、`1.5K`、`2K`；Seedream 5.0 pro / flash 和 4.0 的限制不变。
+- Seedream 5.5 新增计费字段 `images_above_4_63m`：交付图片中超过 4.63M 像素的张数（图层拆分时按每个图层计），按返回的图片尺寸结算。这些图片仍计入 `images_above_1_5k`，因此 `images_above_4_63m` 只计第三档的加价。README 新表达式：`tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("images_above_4_63m") * 0.29 + u("input_images") * 0.05)`（超过 4.63M 像素的图片每张 0.23 + 0.29 = 0.52 元）。
+
+### Migration
+
+- 请把 Seedream 5.5 的价格换成新表达式，并保存为本插件单独设置的价格（new-api 内置的 `doubao` 插件也声明了该模型，模型级价格会拒绝 `images_above_4_63m`）。更换前，1.1.x 版表达式对超过 4.63M 像素的图片按 0.23 元计费（每张比刊例价少 0.29 元），不会按 0 计费。

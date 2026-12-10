@@ -1,7 +1,7 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.1.1"
+version: "1.2.0"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
@@ -9,8 +9,13 @@ translations:
 
 # Changelog
 
-## [1.1.1]
+## [1.2.0]
 
-### Fixed
+### Added
 
-- The README price expressions for `doubao-seedream-5-0-flash-260915`, `doubao-seedream-4-0-20260415`, `doubao-seedance-2-5-260628`, `doubao-seedance-2-5-flash-261115`, `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` now display as price tables on the model marketplace (one term per image field; Seedance as a chain of tiers per resolution and reference video). Billing is unchanged.
+- `doubao-seedream-5-5-261028` accepts custom sizes up to 8,294,400 pixels (for example `2880x2880` or `3840x2160`; previously 4,624,220). Presets stay `1K`, `1.5K`, `2K`; Seedream 5.0 pro / flash and 4.0 limits are unchanged.
+- New usage fact `images_above_4_63m` for Seedream 5.5: delivered images (each layer, with layer decomposition) above 4.63 megapixels, settled on the returned image sizes. These images are still counted in `images_above_1_5k`, so `images_above_4_63m` prices only the surcharge of the third tier. New README expression: `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("images_above_4_63m") * 0.29 + u("input_images") * 0.05)` (0.23 + 0.29 = CNY 0.52 per image above 4.63 MP).
+
+### Migration
+
+- Update the Seedream 5.5 price to the new expression, saved as this plugin's own price for the model (new-api's built-in `doubao` plugin also declares it, so the model-level price refuses `images_above_4_63m`). Until then, the 1.1.x expression bills images above 4.63 MP at CNY 0.23 (0.29 under the list price per image); it never bills them at 0.

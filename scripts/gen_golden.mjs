@@ -60,6 +60,12 @@ const imgReply = { model: img.model, created: 1, data: [{ url: "https://cdn.exam
 add("seedream reply completes immediately", "parseSubmitResponse", [drv(img), { statusCode: 200, headers: {}, body: imgReply }]);
 add("seedream settles per tier", "extractUsageOnComplete", [{ model: img.model, upstreamModel: img.model }, { status: "SUCCESS" }, imgReply]);
 addError("seedream 5.5 rejects 4K", "buildSubmitRequest", [drv(Object.assign({}, img, { size: "4K" }))]);
+const big = Object.assign({}, img, { size: "3840x2160" });
+add("seedream 5.5 3840x2160 reservation", "extractUsage", [drv(big)]);
+const bigReply = { model: img.model, created: 1, data: [{ url: "https://cdn.example/1.png", size: "3840x2160" }, { url: "https://cdn.example/2.png", size: "2048x2048" }, { url: "https://cdn.example/3.png", size: "1024x1024" }], usage: { generated_images: 3, input_images: 1 } };
+add("seedream 5.5 settles three tiers", "extractUsageOnComplete", [{ model: img.model, upstreamModel: img.model }, { status: "SUCCESS" }, bigReply]);
+addError("seedream 5.5 rejects above 8,294,400 pixels", "buildSubmitRequest", [drv(Object.assign({}, img, { size: "2881x2880" }))]);
+addError("seedream 5.0 pro keeps 4,624,220 pixels", "buildSubmitRequest", [drv(Object.assign({}, img, { model: "doubao-seedream-5-0-pro-260628", size: "3840x2160" }))]);
 
 // Video
 const vid = { model: "doubao-seedance-2-0-mini-260615", prompt: "a boat", seconds: "4", images: ["https://x/a.png"], metadata: { resolution: "480p" } };

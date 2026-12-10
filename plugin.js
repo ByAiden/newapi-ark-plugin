@@ -34,7 +34,7 @@ export const meta = {
   "apiVersion": 1,
   "key": "byaiden_ark",
   "name": { "en": "Volcengine Ark", "zh": "火山方舟" },
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": {
     "en": "Volcengine Ark text, embedding, Seedream image and Seedance video models on one channel",
@@ -123,7 +123,82 @@ export const meta = {
       ]
     },
     {
-      "models": ["doubao-seedream-5-5-261028", "doubao-seedream-5-0-pro-260628", "doubao-seedream-5-0-flash-260915"],
+      "models": ["doubao-seedream-5-5-261028"],
+      "schema": {
+        "images_up_to_1_5k": {
+          "type": "number",
+          "unit": "count",
+          "unitLabel": { "en": "image", "zh": "张" },
+          "description": { "en": "Image generation unit price (2.61 MP and below)", "zh": "图片生成单价（2.61M 像素及以下）" }
+        },
+        "images_above_1_5k": {
+          "type": "number",
+          "unit": "count",
+          "unitLabel": { "en": "image", "zh": "张" },
+          "description": { "en": "Image generation unit price (above 2.61 MP)", "zh": "图片生成单价（2.61M 像素以上）" }
+        },
+        "images_above_4_63m": {
+          "type": "number",
+          "unit": "count",
+          "unitLabel": { "en": "image", "zh": "张" },
+          "description": {
+            "en": "Extra unit price above 4.63 MP (on top of the above-2.61 MP price)",
+            "zh": "4.63M 像素以上加价（在 2.61M 以上单价之外另加）"
+          }
+        },
+        "input_images": {
+          "type": "number",
+          "unit": "count",
+          "unitLabel": { "en": "image", "zh": "张" },
+          "description": { "en": "Input image unit price", "zh": "输入图片单价" }
+        },
+        "layer_decomposition": { "type": "boolean", "description": {"en": "Whether layer decomposition is enabled", "zh": "是否开启图层拆分"}}
+      },
+      "examples": [
+        {
+          "label": "2K · 1 image",
+          "facts": {
+            "images_up_to_1_5k": 0,
+            "images_above_1_5k": 1,
+            "images_above_4_63m": 0,
+            "input_images": 0,
+            "layer_decomposition": false
+          }
+        },
+        {
+          "label": "1K · 1 image · 2 reference images",
+          "facts": {
+            "images_up_to_1_5k": 1,
+            "images_above_1_5k": 0,
+            "images_above_4_63m": 0,
+            "input_images": 2,
+            "layer_decomposition": false
+          }
+        },
+        {
+          "label": "3840x2160 · 1 image",
+          "facts": {
+            "images_up_to_1_5k": 0,
+            "images_above_1_5k": 1,
+            "images_above_4_63m": 1,
+            "input_images": 0,
+            "layer_decomposition": false
+          }
+        },
+        {
+          "label": "Layers · 2K base + 4 layers at 1.5K",
+          "facts": {
+            "images_up_to_1_5k": 4,
+            "images_above_1_5k": 1,
+            "images_above_4_63m": 0,
+            "input_images": 1,
+            "layer_decomposition": true
+          }
+        }
+      ]
+    },
+    {
+      "models": ["doubao-seedream-5-0-pro-260628", "doubao-seedream-5-0-flash-260915"],
       "schema": {
         "images_up_to_1_5k": {
           "type": "number",
@@ -312,11 +387,13 @@ export const VIDEO_MODELS = {
 // Seedream capabilities from the Ark image generation API reference, not prices.
 // presets: accepted `size` tiers; minPixels/maxPixels bound `WxH` sizes; rgba marks
 // native transparency output; layerImages is the ceiling of
-// layer_decomposition_options.max_images.
+// layer_decomposition_options.max_images; largeTier marks a third output price
+// tier above 4.63 megapixels.
 export const IMAGE_MODELS = {
   "doubao-seedream-5-5-261028": {
-    presets: ["1K", "1.5K", "2K"], minPixels: 921600, maxPixels: 4624220, maxReferenceImages: 10, sequential: false,
+    presets: ["1K", "1.5K", "2K"], minPixels: 921600, maxPixels: 8294400, maxReferenceImages: 10, sequential: false,
     layers: true, outputFormat: true, background: true, tools: false, fastPromptMode: false, rgba: true, layerImages: 100,
+    largeTier: true,
   },
   "doubao-seedream-5-0-pro-260628": {
     presets: ["1K", "1.5K", "2K"], minPixels: 921600, maxPixels: 4624220, maxReferenceImages: 10, sequential: false,
@@ -343,12 +420,17 @@ const IMAGE_PRESET_PIXELS = { "1K": 1048576, "1.5K": 2359296, "2K": 4194304, "3K
 const DEFAULT_IMAGE_PROFILE = {
   presets: IMAGE_RESOLUTIONS, minPixels: 921600, maxPixels: 16777216, maxReferenceImages: 14, sequential: true,
   layers: true, outputFormat: true, background: true, tools: true, fastPromptMode: true, rgba: true, layerImages: 100,
+  largeTier: true,
 };
 const LAYER_SIZE_PRESETS = ["1K", "1.5K", "2K"];
 const IMAGE_ACTIONS = ["text_to_image", "image_to_image"];
 // Seedream pricing boundary: output images at or below 2.61 megapixels are
 // priced separately from images above it.
 const IMAGE_TIER_MAX_PIXELS = 2610000;
+// Third tier on largeTier models: images above 4.63 megapixels. They are still
+// counted in images_above_1_5k; images_above_4_63m carries only the surcharge,
+// so an expression without it never bills such an image at 0.
+const IMAGE_LARGE_TIER_MAX_PIXELS = 4630000;
 // Documented output ceiling: 15 images per group request, or one base image plus 16 layers.
 const MAX_IMAGE_OUTPUTS = 17;
 const DEFAULT_LAYER_IMAGES = 30;
@@ -368,6 +450,7 @@ const IMAGE_UNIT_LABEL = { en: "image", zh: "张" };
 const IMAGE_USAGE_SCHEMA = {
   images_up_to_1_5k: { type: "number", unit: "count", unitLabel: IMAGE_UNIT_LABEL, description: { en: "Image generation unit price (2.61 MP and below)", zh: "图片生成单价（2.61M 像素及以下）" } },
   images_above_1_5k: { type: "number", unit: "count", unitLabel: IMAGE_UNIT_LABEL, description: { en: "Image generation unit price (above 2.61 MP)", zh: "图片生成单价（2.61M 像素以上）" } },
+  images_above_4_63m: { type: "number", unit: "count", unitLabel: IMAGE_UNIT_LABEL, description: { en: "Extra unit price above 4.63 MP (on top of the above-2.61 MP price)", zh: "4.63M 像素以上加价（在 2.61M 以上单价之外另加）" } },
   input_images: { type: "number", unit: "count", unitLabel: IMAGE_UNIT_LABEL, description: { en: "Input image unit price", zh: "输入图片单价" } },
   layer_decomposition: { type: "boolean", description: { en: "Whether layer decomposition is enabled", zh: "是否开启图层拆分" } },
 };
@@ -382,21 +465,31 @@ export function seedreamUsageSchema(profile) {
     images_above_1_5k: IMAGE_USAGE_SCHEMA.images_above_1_5k,
     input_images: IMAGE_USAGE_SCHEMA.input_images,
   };
+  if (profile.largeTier) {
+    delete schema.input_images;
+    schema.images_above_4_63m = IMAGE_USAGE_SCHEMA.images_above_4_63m;
+    schema.input_images = IMAGE_USAGE_SCHEMA.input_images;
+  }
   if (profile.layers) schema.layer_decomposition = IMAGE_USAGE_SCHEMA.layer_decomposition;
   return schema;
 }
 
-function seedreamUsageFacts(lower, higher, inputImages, layered) {
-  return { images_up_to_1_5k: lower, images_above_1_5k: higher, input_images: inputImages, layer_decomposition: layered };
+// largest (images above 4.63 MP) is a subset of higher and is reported only
+// when given, i.e. for largeTier models.
+function seedreamUsageFacts(lower, higher, inputImages, layered, largest) {
+  const facts = { images_up_to_1_5k: lower, images_above_1_5k: higher, input_images: inputImages, layer_decomposition: layered };
+  if (largest !== undefined) facts.images_above_4_63m = largest;
+  return facts;
 }
 
 export function seedreamUsageExamples(profile) {
   const examples = [
-    { label: "2K · 1 image", facts: seedreamUsageFacts(0, 1, 0, false) },
-    { label: "1K · 1 image · 2 reference images", facts: seedreamUsageFacts(1, 0, 2, false) },
+    { label: "2K · 1 image", facts: seedreamUsageFacts(0, 1, 0, false, 0) },
+    { label: "1K · 1 image · 2 reference images", facts: seedreamUsageFacts(1, 0, 2, false, 0) },
   ];
-  if (profile.sequential) examples.push({ label: "2K · 4-image group", facts: seedreamUsageFacts(0, 4, 0, false) });
-  if (profile.layers) examples.push({ label: "Layers · 2K base + 4 layers at 1.5K", facts: seedreamUsageFacts(4, 1, 1, true) });
+  if (profile.largeTier) examples.push({ label: "3840x2160 · 1 image", facts: seedreamUsageFacts(0, 1, 0, false, 1) });
+  if (profile.sequential) examples.push({ label: "2K · 4-image group", facts: seedreamUsageFacts(0, 4, 0, false, 0) });
+  if (profile.layers) examples.push({ label: "Layers · 2K base + 4 layers at 1.5K", facts: seedreamUsageFacts(4, 1, 1, true, 0) });
   const keys = Object.keys(seedreamUsageSchema(profile));
   return examples.map((example) => ({ label: example.label, facts: Object.fromEntries(keys.map((key) => [key, example.facts[key]])) }));
 }
@@ -739,11 +832,13 @@ export function convertImage(ctx) {
   let imageCount = 1;
   if (layered) imageCount = layerImages;
   else if (sequential === "auto") imageCount = Math.max(1, Math.min(maxImages, 15 - images.length));
+  // size auto (layers) reserves the middle tier; settlement uses the delivered sizes.
   const higherTier = size.pixels === null || size.pixels > IMAGE_TIER_MAX_PIXELS;
+  const largestTier = size.pixels !== null && size.pixels > IMAGE_LARGE_TIER_MAX_PIXELS;
   return {
     body: body,
     action: images.length ? "image_to_image" : "text_to_image",
-    facts: seedreamUsageFacts(higherTier ? 0 : imageCount, higherTier ? imageCount : 0, images.length, layered),
+    facts: seedreamUsageFacts(higherTier ? 0 : imageCount, higherTier ? imageCount : 0, images.length, layered, profile.largeTier ? (largestTier ? imageCount : 0) : undefined),
   };
 }
 
@@ -769,7 +864,7 @@ function imagePayloads(body, profile) {
   return payloads;
 }
 
-// Completion facts: each delivered image at its own tier from data[].size;
+// Completion facts: each delivered image (each layer, too) at its own tier from data[].size;
 // usage.input_images replaces the estimated reference count when it is sane.
 function imageUsage(body, profile) {
   const usage = body.usage || {};
@@ -778,6 +873,7 @@ function imageUsage(body, profile) {
   if (hasLowerImageTier(profile)) {
     let lower = 0;
     let higher = 0;
+    let largest = 0;
     let sized = true;
     for (const item of payloads) {
       const dims = imageSizePixels(item.size);
@@ -787,10 +883,12 @@ function imageUsage(body, profile) {
       }
       if (dims.pixels > IMAGE_TIER_MAX_PIXELS) higher += 1;
       else lower += 1;
+      if (dims.pixels > IMAGE_LARGE_TIER_MAX_PIXELS) largest += 1;
     }
     if (sized) {
       facts.images_up_to_1_5k = lower;
       facts.images_above_1_5k = higher;
+      if (profile.largeTier) facts.images_above_4_63m = largest;
     }
   } else {
     facts.images_up_to_1_5k = 0;

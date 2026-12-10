@@ -88,9 +88,9 @@ OpenAI 字段：`prompt`、`image`（URL 或 `data:image/...;base64` URL；编�
 
 | 模型 | 尺寸 | 参考图 | 其他 |
 | --- | --- | --- | --- |
-| `doubao-seedream-5-5-261028` | `1K`、`1.5K`、`2K`，或 0.92M 到 4.62M 像素 | 最多 10 张 | 图层拆分、`output_format`、`background`（`auto` 透明背景） |
-| `doubao-seedream-5-0-pro-260628` | 同上 | 最多 10 张 | 图层拆分、`output_format`、`background`、快速提示词模式 |
-| `doubao-seedream-5-0-flash-260915` | 同上 | 最多 10 张 | 图层拆分、`output_format`、`background` |
+| `doubao-seedream-5-5-261028` | `1K`、`1.5K`、`2K`，或 0.92M 到 8.29M 像素（最大 2880x2880 或 3840x2160） | 最多 10 张 | 图层拆分、`output_format`、`background`（`auto` 透明背景） |
+| `doubao-seedream-5-0-pro-260628` | `1K`、`1.5K`、`2K`，或 0.92M 到 4.62M 像素 | 最多 10 张 | 图层拆分、`output_format`、`background`、快速提示词模式 |
+| `doubao-seedream-5-0-flash-260915` | `1K`、`1.5K`、`2K`，或 0.92M 到 4.62M 像素 | 最多 10 张 | 图层拆分、`output_format`、`background` |
 | `doubao-seedream-4-0-20260415` | `1K`、`2K`、`4K`，或 0.92M 到 16.7M 像素 | 最多 14 张 | 组图（`sequential_image_generation`）、快速提示词模式 |
 
 - `n` 必须为 1：多张图片通过组图或图层拆分生成。`/v1/images` 不支持遮罩和流式；方舟原生路径支持 `stream: true` 并转发方舟的图片事件。
@@ -116,11 +116,11 @@ OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时�
 
 文本和向量：与普通 OpenAI 兼容渠道一样定价（模型倍率与补全倍率，或基于 `p`、`c` 的表达式），new-api 按方舟返回的 token 计费，流式同样适用。刊例价（元/百万 token，输入 / 缓存命中 / 输出）：Seed Evolving 与 Seed 2.1 pro 6 / 1.2 / 30；Seed 2.1 lite 0.8 / 0.16 / 2.7；Seed 2.1 turbo 3 / 0.6 / 15；Seed 2.0 lite 0.6 / 0.12 / 3.6，Seed 2.0 mini 0.2 / 0.04 / 2（输入 32K 以内，更长输入单价更高）；Seed character 0.8 / 0.16 / 2；DeepSeek V4.1 flash 空闲时段 1 / 0.02 / 4、高峰时段 2 / 0.04 / 8（北京时间工作日 09:00–12:00、14:00–18:00），经济版 0.8 / 0.016 / 3.2 与 1.6 / 0.032 / 6.4；DeepSeek V4 pro 9 / 0.3 / 27；DeepSeek V4 flash 3 / 0.1 / 9；GLM-5.3 flash 0.8 / 0.23 / 2.8；GLM-5.2 8 / 2 / 28；Kimi K3.1 pro 13 / 1.3 / 68；向量模型文本输入 0.7（图片输入 1.8）。
 
-图片和视频按任务计费。图片：`images_up_to_1_5k` 与 `images_above_1_5k`（交付图片中不超过 / 超过 2.61M 像素的张数）、`input_images`、`layer_decomposition`。视频：`tokens`（方舟计费 token）、`resolution`、`video_input`（请求含参考视频时为 `video`）。提交时按估算预扣，完成后按方舟返回的数据结算（图片用 `data[].size` 与 `usage.input_images`，视频用 `usage.completion_tokens`）。请使用表达式计费模式：
+图片和视频按任务计费。图片：`images_up_to_1_5k` 与 `images_above_1_5k`（交付图片中不超过 / 超过 2.61M 像素的张数）、`images_above_4_63m`（仅 Seedream 5.5：超过 4.63M 像素的张数，这些图片同时计入 `images_above_1_5k`）、`input_images`、`layer_decomposition`。视频：`tokens`（方舟计费 token）、`resolution`、`video_input`（请求含参考视频时为 `video`）。提交时按估算预扣，完成后按方舟返回的数据结算（图片用 `data[].size` 与 `usage.input_images`，视频用 `usage.completion_tokens`）。请使用表达式计费模式：
 
 | 模型 | 表达式（人民币刊例价数字） |
 | --- | --- |
-| `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("input_images") * 0.05)` |
+| `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("images_above_4_63m") * 0.29 + u("input_images") * 0.05)` |
 | `doubao-seedream-5-0-pro-260628` | `u("layer_decomposition") == true ? tier("layers", u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3) : tier("base", u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6 + u("input_images") * 0.02)` |
 | `doubao-seedream-5-0-flash-260915` | `tier("base", u("images_up_to_1_5k") * 0.12 + u("images_above_1_5k") * 0.12)` |
 | `doubao-seedream-4-0-20260415` | `tier("base", u("images_up_to_1_5k") * 0.2 + u("images_above_1_5k") * 0.2)` |
@@ -130,7 +130,7 @@ OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时�
 | `doubao-seedance-2-0-fast-260128` | `u("video_input") == "video" ? tier("video", u("tokens") * 22 / 1000000) : tier("base", u("tokens") * 37 / 1000000)` |
 | `doubao-seedance-2-0-mini-260615` | `u("video_input") == "video" ? tier("video", u("tokens") * 14 / 1000000) : tier("base", u("tokens") * 23 / 1000000)` |
 
-每条表达式都能在模型广场显示为价格表。Seedream 5.0 pro 从第 2 张参考图起收费；为了能显示为价格表，其表达式对每张参考图都按 0.02 计费，带参考图的请求比方舟刊例价多 0.02 元（图层拆分只接受 1 张输入图且该图免费，因此图层档不含参考图单价）。Seedream 5.0 flash 和 4.0 不收参考图费用。方舟按（输入视频秒数 + 输出秒数）× 宽 × 高 × 24 / 1024 计算 Seedance token，输入含视频时有最低用量；Seedance 2.0 mini 生成 5 秒 480p 16:9 视频约 1.16 元。
+每条表达式都能在模型广场显示为价格表。Seedream 5.5 输出图片分三档：2.61M 像素及以下 0.13 元，4.63M 及以下 0.23 元，8.30M 及以下 0.52 元。超过 4.63M 像素的图片同时计入 `images_above_1_5k` 和 `images_above_4_63m`，所以 0.29 是在 0.23 之上的加价（0.23 + 0.29 = 0.52）。图层拆分时每个图层按各自尺寸计档。仍在使用 1.1.x 版 Seedream 5.5 表达式（不含 `images_above_4_63m`）的渠道，这类图片按 0.23 元计费，每张比刊例价少 0.29 元，换成上面的新表达式即可。较新版本 new-api 内置的 `doubao` 插件也声明了 `doubao-seedream-5-5-261028`，且没有 `images_above_4_63m`，因此这条表达式在模型级（默认）价格中保存会被拒绝：请在该模型价格设置中本插件的标签页里为此服务方单独设置，模型级价格保持不变即可。网关之间的价格同步不会复制插件单独设置的价格，每个提供该模型的网关都需要各自设置。Seedream 5.0 pro 从第 2 张参考图起收费；为了能显示为价格表，其表达式对每张参考图都按 0.02 计费，带参考图的请求比方舟刊例价多 0.02 元（图层拆分只接受 1 张输入图且该图免费，因此图层档不含参考图单价）。Seedream 5.0 flash 和 4.0 不收参考图费用。方舟按（输入视频秒数 + 输出秒数）× 宽 × 高 × 24 / 1024 计算 Seedance token，输入含视频时有最低用量；Seedance 2.0 mini 生成 5 秒 480p 16:9 视频约 1.16 元。
 
 ## 示例
 

@@ -90,9 +90,9 @@ OpenAI fields: `prompt`, `image` (URLs or `data:image/...;base64` URLs; multipar
 
 | Model | Sizes | Reference images | Extras |
 | --- | --- | --- | --- |
-| `doubao-seedream-5-5-261028` | `1K`, `1.5K`, `2K`, or 0.92 to 4.62 MP | up to 10 | layers, `output_format`, `background` (`auto` for transparency) |
-| `doubao-seedream-5-0-pro-260628` | as above | up to 10 | layers, `output_format`, `background`, fast prompt mode |
-| `doubao-seedream-5-0-flash-260915` | as above | up to 10 | layers, `output_format`, `background` |
+| `doubao-seedream-5-5-261028` | `1K`, `1.5K`, `2K`, or 0.92 to 8.29 MP (up to 2880x2880 or 3840x2160) | up to 10 | layers, `output_format`, `background` (`auto` for transparency) |
+| `doubao-seedream-5-0-pro-260628` | `1K`, `1.5K`, `2K`, or 0.92 to 4.62 MP | up to 10 | layers, `output_format`, `background`, fast prompt mode |
+| `doubao-seedream-5-0-flash-260915` | `1K`, `1.5K`, `2K`, or 0.92 to 4.62 MP | up to 10 | layers, `output_format`, `background` |
 | `doubao-seedream-4-0-20260415` | `1K`, `2K`, `4K`, or 0.92 to 16.7 MP | up to 14 | group images (`sequential_image_generation`), fast prompt mode |
 
 - `n` must be 1: several images come from group generation or layer decomposition. Masks and streaming on `/v1/images` are rejected; the Ark path takes `stream: true` and forwards Ark's image events.
@@ -118,11 +118,11 @@ The expressions below use the Ark list prices (online inference, mainland China)
 
 Text and embeddings: price the models as on any OpenAI-compatible channel (model ratio and completion ratio, or an expression on `p` and `c`). new-api bills the tokens Ark reports, streams included. List prices in CNY per million tokens (input / cache hit / output): Seed Evolving and Seed 2.1 pro 6 / 1.2 / 30; Seed 2.1 lite 0.8 / 0.16 / 2.7; Seed 2.1 turbo 3 / 0.6 / 15; Seed 2.0 lite 0.6 / 0.12 / 3.6 and Seed 2.0 mini 0.2 / 0.04 / 2 (inputs up to 32K; longer inputs cost more); Seed character 0.8 / 0.16 / 2; DeepSeek V4.1 flash 1 / 0.02 / 4 off-peak and 2 / 0.04 / 8 at peak (weekdays 09:00 to 12:00 and 14:00 to 18:00 Beijing time), economy 0.8 / 0.016 / 3.2 and 1.6 / 0.032 / 6.4; DeepSeek V4 pro 9 / 0.3 / 27; DeepSeek V4 flash 3 / 0.1 / 9; GLM-5.3 flash 0.8 / 0.23 / 2.8; GLM-5.2 8 / 2 / 28; Kimi K3.1 pro 13 / 1.3 / 68; embedding vision 0.7 per million text tokens (1.8 for image tokens).
 
-Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_above_1_5k` (delivered images at or below / above 2.61 megapixels), `input_images` and `layer_decomposition`. Video: `tokens` (Ark's billing tokens), `resolution` and `video_input` (`video` when the request has a reference video). The submission reserves an estimate and settles on what Ark reports (`data[].size` and `usage.input_images` for images, `usage.completion_tokens` for video). Use the expression billing mode:
+Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_above_1_5k` (delivered images at or below / above 2.61 megapixels), `images_above_4_63m` (Seedream 5.5 only: images above 4.63 megapixels, which are also counted in `images_above_1_5k`), `input_images` and `layer_decomposition`. Video: `tokens` (Ark's billing tokens), `resolution` and `video_input` (`video` when the request has a reference video). The submission reserves an estimate and settles on what Ark reports (`data[].size` and `usage.input_images` for images, `usage.completion_tokens` for video). Use the expression billing mode:
 
 | Model | Expression (CNY list price numbers) |
 | --- | --- |
-| `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("input_images") * 0.05)` |
+| `doubao-seedream-5-5-261028` | `tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("images_above_4_63m") * 0.29 + u("input_images") * 0.05)` |
 | `doubao-seedream-5-0-pro-260628` | `u("layer_decomposition") == true ? tier("layers", u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3) : tier("base", u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6 + u("input_images") * 0.02)` |
 | `doubao-seedream-5-0-flash-260915` | `tier("base", u("images_up_to_1_5k") * 0.12 + u("images_above_1_5k") * 0.12)` |
 | `doubao-seedream-4-0-20260415` | `tier("base", u("images_up_to_1_5k") * 0.2 + u("images_above_1_5k") * 0.2)` |
@@ -132,7 +132,7 @@ Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_ab
 | `doubao-seedance-2-0-fast-260128` | `u("video_input") == "video" ? tier("video", u("tokens") * 22 / 1000000) : tier("base", u("tokens") * 37 / 1000000)` |
 | `doubao-seedance-2-0-mini-260615` | `u("video_input") == "video" ? tier("video", u("tokens") * 14 / 1000000) : tier("base", u("tokens") * 23 / 1000000)` |
 
-Each expression shows as a price table on the model marketplace. Seedream 5.0 pro charges reference images from the second one; its expression charges every reference image at 0.02 so that it can show as a table, which is CNY 0.02 more than Ark's list price for a request with reference images (layer decomposition takes exactly one input image, which is free, so the layers tier has no reference image price). Seedream 5.0 flash and 4.0 do not charge reference images. Ark bills Seedance tokens as (input video seconds + output seconds) × width × height × 24 / 1024, with a minimum when the input has a video; a 5-second 480p 16:9 video on Seedance 2.0 mini is about CNY 1.16.
+Each expression shows as a price table on the model marketplace. Seedream 5.5 has three output prices: CNY 0.13 up to 2.61 MP, 0.23 up to 4.63 MP and 0.52 up to 8.30 MP. An image above 4.63 MP counts in both `images_above_1_5k` and `images_above_4_63m`, so its 0.29 is the surcharge on top of 0.23 (0.23 + 0.29 = 0.52). With layer decomposition each layer is counted at its own size. A channel still using the 1.1.x Seedream 5.5 expression (without `images_above_4_63m`) bills such images at 0.23, CNY 0.29 under the list price per image, until you replace it with the expression above. Newer new-api builds ship a built-in `doubao` plugin that also declares `doubao-seedream-5-5-261028` without `images_above_4_63m`, so the model-level (default) price refuses this expression there: save it as this plugin's own price for the model (the plugin's tab in the model's price settings, set separately for this provider) and leave the model-level price as it is. Price sync between gateways does not copy plugin prices, so set it on every gateway that serves the model. Seedream 5.0 pro charges reference images from the second one; its expression charges every reference image at 0.02 so that it can show as a table, which is CNY 0.02 more than Ark's list price for a request with reference images (layer decomposition takes exactly one input image, which is free, so the layers tier has no reference image price). Seedream 5.0 flash and 4.0 do not charge reference images. Ark bills Seedance tokens as (input video seconds + output seconds) × width × height × 24 / 1024, with a minimum when the input has a video; a 5-second 480p 16:9 video on Seedance 2.0 mini is about CNY 1.16.
 
 ## Example
 
