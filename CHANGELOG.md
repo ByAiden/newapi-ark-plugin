@@ -15,14 +15,6 @@ translations:
 
 - Seedance 2.6 (720p, 1080p, 4K) and 2.6 Flash (480p, 720p, 1080p) on both native Ark and OpenAI video routes. Set each model's resolution and reference video rates using the README expressions.
 
-### Fixed
-
-- Reserve the duration and ratio sent for generic Ark tasks. Check older jobs against the same task’s progress reports. Without a known tier, require usage to fit all supported tiers.
-- Verify upstream task IDs on video receipts and signed URL refreshes. Each gateway validates original counters independently. Ordinary queries omit disputed historical usage when the charge cannot be determined.
-- Seedance requests with reference video and no duration reserve the maximum output duration sent as automatic, then settle on Ark usage. Estimates use the requested aspect ratio and recognize square and 4:3 preset sizes.
-- Seedance retries receipts with a missing video link, out-of-range usage or a top-level resolution that conflicts with the submitted tier. Nested fields cannot override Ark's top-level resolution.
-- Preset detection checks both dimensions in either orientation. Seedance 2.0, Fast and Mini use 864×496 for wide 480p estimates and the corresponding portrait size.
-
 ## [1.2.0]
 
 ### Added
