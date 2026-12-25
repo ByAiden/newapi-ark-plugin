@@ -68,6 +68,13 @@ addError("seedream 5.5 rejects above 8,294,400 pixels", "buildSubmitRequest", [d
 addError("seedream 5.0 pro keeps 4,624,220 pixels", "buildSubmitRequest", [drv(Object.assign({}, img, { model: "doubao-seedream-5-0-pro-260628", size: "3840x2160" }))]);
 
 // Video
+const standard26 = { model: "doubao-seedance-2-6-261215", prompt: "a boat", resolution: "4k", seconds: "5" };
+const flash26 = { model: "doubao-seedance-2-6-flash-261215", metadata: { resolution: "1080p", content: [{ type: "video_url", video_url: { url: "https://x/ref.mp4" }, role: "reference_video" }] } };
+add("Seedance 2.6 4K reservation", "extractUsage", [drv(standard26)]);
+add("Seedance 2.6 Flash automatic duration with video", "extractUsage", [drv(flash26)]);
+add("Seedance 2.6 Flash metered usage", "extractUsageOnComplete", [{ model: flash26.model }, { status: "SUCCESS" }, { status: "succeeded", resolution: "1080p", usage: { completion_tokens: 437400 } }]);
+addError("Seedance 2.6 rejects 480p", "extractUsage", [drv({ ...standard26, resolution: "480p" })]);
+addError("Seedance 2.6 Flash rejects 4K", "extractUsage", [drv({ model: flash26.model, resolution: "4k" })]);
 const vid = { model: "doubao-seedance-2-0-mini-260615", prompt: "a boat", seconds: "4", images: ["https://x/a.png"], metadata: { resolution: "480p" } };
 add("seedance request on a prefixed channel goes to the host", "buildSubmitRequest", [drv(vid, { baseUrl: PREFIXED })]);
 add("seedance reservation", "extractUsage", [drv(vid)]);

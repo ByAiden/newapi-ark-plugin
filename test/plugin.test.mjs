@@ -381,6 +381,69 @@ test("native Ark task body passes through with explicit resolution", () => {
   assert.equal(buildSubmitRequest(driver(i2.requestBody, { model: body.model, upstreamModel: body.model })).body.duration, -1, "input video without duration sends -1");
 });
 
+const SEEDANCE_26 = "doubao-seedance-2-6-261215";
+const FLASH_26 = "doubao-seedance-2-6-flash-261215";
+const referenceVideo = { type: "video_url", video_url: { url: "https://x/ref.mp4" }, role: "reference_video" };
+
+test("Seedance 2.6 routes and pricing profiles expose exactly the supported output tiers", () => {
+  for (const [model, tiers, unsupported] of [
+    [SEEDANCE_26, ["720p", "1080p", "4k"], "480p"],
+    [FLASH_26, ["480p", "720p", "1080p"], "4k"],
+  ]) {
+    assert.ok(meta.routes.find((r) => r.decode === "createTask").models.includes(model));
+    assert.ok(meta.protocols.find((r) => r.name === "openai_video").models.includes(model));
+    const { schema } = meta.usageProfiles.find((p) => p.models.includes(model));
+    assert.deepEqual(schema.resolution.enum, tiers);
+    assert.deepEqual(schema.video_input.enum, ["none", "video"]);
+    assert.equal(schema.tokens.unit, "token");
+    const bad = driver(videoDecode({ model, prompt: "ocean", metadata: { resolution: unsupported } }).requestBody);
+    assert.throws(() => extractUsage(bad), /resolution/);
+    assert.throws(() => buildSubmitRequest(bad), /resolution/);
+    assert.throws(() => native.createTask({ body: { kind: "json", value: { model, content: [referenceVideo], resolution: unsupported } } }), /resolution/);
+    assert.throws(() => extractUsage(driver({ model, metadata: { duration: 31 } })), /duration/);
+  }
+});
+
+test("Seedance output and input reservations use the sent duration and settle on Ark's metered tokens", () => {
+  for (const [model, resolution, perSecond] of [
+    [SEEDANCE_26, "720p", 21600], [SEEDANCE_26, "1080p", 48600], [SEEDANCE_26, "4k", 194400],
+    [FLASH_26, "480p", 9607.5], [FLASH_26, "720p", 21600], [FLASH_26, "1080p", 48600],
+    ["doubao-seedance-2-5-260628", "4k", 194400],
+  ]) {
+    for (const video of [false, true]) {
+      const content = video ? [referenceVideo] : [{ type: "text", text: "ocean" }];
+      const ark = native.createTask({ body: { kind: "json", value: { model, resolution, content } } });
+      const openai = videoDecode({ model, resolution, prompt: "ocean", metadata: { content } });
+      for (const intent of [ark, openai]) {
+        const ctx = driver(intent.requestBody);
+        const sent = buildSubmitRequest(ctx).body;
+        assert.equal(sent.model, model);
+        assert.equal(sent.duration, video ? -1 : 5);
+        assert.equal(sent.resolution, resolution);
+        const reserved = extractUsage(ctx);
+        assert.deepEqual(reserved, { resolution, video_input: video ? "video" : "none", tokens: perSecond * (video ? 60 : 5) });
+        const receipt = { status: "succeeded", resolution, usage: { completion_tokens: 194400, total_tokens: 200000 } };
+        assert.deepEqual(extractUsageOnComplete(ctx, {}, receipt), { tokens: 194400, resolution });
+        assert.equal(extractUsageOnComplete(ctx, {}, { ...receipt, status: "failed" }), null);
+      }
+    }
+  }
+});
+
+test("Seedance aspect ratios, mapped endpoints and explicit durations use the final Ark request", () => {
+  const intent = videoDecode({ model: SEEDANCE_26, seconds: "5", size: "2880x2880", metadata: { duration: 10, ratio: "1:1", content: [referenceVideo] } });
+  const ctx = driver(intent.requestBody, { upstreamModel: "ep-custom" });
+  assert.equal(buildSubmitRequest(ctx).body.duration, 5);
+  assert.deepEqual(extractUsage(ctx), { resolution: "4k", tokens: 6804000, video_input: "video" });
+  const wide = videoDecode({ model: FLASH_26, prompt: "ocean", seconds: -1, resolution: "1080p", ratio: "21:9" });
+  assert.equal(extractUsage(driver(wide.requestBody)).tokens, 30 * 2206 * 946 * 24 / 1024);
+  const input = { model: FLASH_26, prompt: "ocean", seconds: 30, size: "1248x1664", ratio: "3:4" };
+  assert.deepEqual(extractUsage(driver(videoDecode(input).requestBody)), { resolution: "1080p", tokens: 30 * 1248 * 1664 * 24 / 1024, video_input: "none" });
+  assert.throws(() => videoDecode({ ...input, seconds: 31 }), /seconds/);
+  assert.throws(() => videoDecode({ ...input, seconds: 3 }), /seconds/);
+  assert.throws(() => buildSubmitRequest(driver(videoDecode({ ...input, size: "2880x2880" }).requestBody)), /resolution/);
+});
+
 test("video task lifecycle", () => {
   const q = deepFreeze({ taskId: "cgt-1", baseUrl: PREFIXED, apiKey: "test-key", model: VID, upstreamModel: VID, upstream: { kind: "vendor" } });
   assert.deepEqual(buildQueryRequest(q), { url: BASE + "/api/v3/contents/generations/tasks/cgt-1", method: "GET", headers: { Accept: "application/json", Authorization: "Bearer test-key" } });

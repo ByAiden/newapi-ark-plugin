@@ -1,3 +1,4 @@
+// Modified by maidivh for Seedance 2.6 and 2.6 Flash video billing.
 // Volcengine Ark on ONE type-61 channel, with an Ark API key.
 //
 //   Text        relay, converter none    /v1/chat/completions, /v1/responses,
@@ -34,7 +35,7 @@ export const meta = {
   "apiVersion": 1,
   "key": "byaiden_ark",
   "name": { "en": "Volcengine Ark", "zh": "火山方舟" },
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": {
     "en": "Volcengine Ark text, embedding, Seedream image and Seedance video models on one channel",
@@ -64,6 +65,8 @@ export const meta = {
     "doubao-seedream-5-0-pro-260628",
     "doubao-seedream-5-0-flash-260915",
     "doubao-seedream-4-0-20260415",
+    "doubao-seedance-2-6-261215",
+    "doubao-seedance-2-6-flash-261215",
     "doubao-seedance-2-5-260628",
     "doubao-seedance-2-5-flash-261115",
     "doubao-seedance-2-0-260128",
@@ -73,6 +76,50 @@ export const meta = {
   "fetchMode": "per_task",
   "submitResponseTypes": ["json", "sse"],
   "usageProfiles": [
+    {
+      "models": ["doubao-seedance-2-6-261215"],
+      "schema": {
+        "tokens": { "type": "number", "unit": "token", "description": {"en": "Billing token unit price", "zh": "计费 Token 单价"}},
+        "resolution": {
+          "enum": ["720p", "1080p", "4k"],
+          "enumLabels": { "720p": {"en": "720p", "zh": "720p"}, "1080p": {"en": "1080p", "zh": "1080p"}, "4k": {"en": "4k", "zh": "4k"}},
+          "description": { "en": "Output video resolution", "zh": "输出视频分辨率" }
+        },
+        "video_input": {
+          "enum": ["none", "video"],
+          "enumLabels": { "none": {"en": "No reference video", "zh": "无参考视频"}, "video": {"en": "With reference video", "zh": "有参考视频"}},
+          "description": { "en": "Reference video input", "zh": "参考视频输入" }
+        }
+      },
+      "examples": [
+        { "label": "720p · 5s", "facts": {"tokens": 108000, "resolution": "720p", "video_input": "none"}},
+        { "label": "1080p · 5s", "facts": {"tokens": 243000, "resolution": "1080p", "video_input": "none"}},
+        { "label": "4k · 5s", "facts": {"tokens": 972000, "resolution": "4k", "video_input": "none"}},
+        { "label": "720p · 5s (+4s reference video)", "facts": {"tokens": 194400, "resolution": "720p", "video_input": "video"}}
+      ]
+    },
+    {
+      "models": ["doubao-seedance-2-6-flash-261215"],
+      "schema": {
+        "tokens": { "type": "number", "unit": "token", "description": {"en": "Billing token unit price", "zh": "计费 Token 单价"}},
+        "resolution": {
+          "enum": ["480p", "720p", "1080p"],
+          "enumLabels": { "480p": {"en": "480p", "zh": "480p"}, "720p": {"en": "720p", "zh": "720p"}, "1080p": {"en": "1080p", "zh": "1080p"}},
+          "description": { "en": "Output video resolution", "zh": "输出视频分辨率" }
+        },
+        "video_input": {
+          "enum": ["none", "video"],
+          "enumLabels": { "none": {"en": "No reference video", "zh": "无参考视频"}, "video": {"en": "With reference video", "zh": "有参考视频"}},
+          "description": { "en": "Reference video input", "zh": "参考视频输入" }
+        }
+      },
+      "examples": [
+        { "label": "480p · 5s", "facts": {"tokens": 48038, "resolution": "480p", "video_input": "none"}},
+        { "label": "720p · 5s", "facts": {"tokens": 108000, "resolution": "720p", "video_input": "none"}},
+        { "label": "1080p · 5s", "facts": {"tokens": 243000, "resolution": "1080p", "video_input": "none"}},
+        { "label": "720p · 5s (+4s reference video)", "facts": {"tokens": 194400, "resolution": "720p", "video_input": "video"}}
+      ]
+    },
     {
       "models": ["doubao-seedance-2-5-260628", "doubao-seedance-2-0-260128"],
       "schema": {
@@ -273,6 +320,8 @@ export const meta = {
       "path": "/api/v3/contents/generations/tasks",
       "type": "submit",
       "models": [
+        "doubao-seedance-2-6-261215",
+        "doubao-seedance-2-6-flash-261215",
         "doubao-seedance-2-5-260628",
         "doubao-seedance-2-5-flash-261115",
         "doubao-seedance-2-0-260128",
@@ -311,6 +360,8 @@ export const meta = {
     {
       "name": "openai_video",
       "models": [
+        "doubao-seedance-2-6-261215",
+        "doubao-seedance-2-6-flash-261215",
         "doubao-seedance-2-5-260628",
         "doubao-seedance-2-5-flash-261115",
         "doubao-seedance-2-0-260128",
@@ -377,6 +428,8 @@ export const EMBEDDING_MODELS = ["doubao-embedding-vision-251215"];
 // resolutions, the longest output duration in seconds (duration -1 lets the
 // model pick a length up to it) and reference video input.
 export const VIDEO_MODELS = {
+  "doubao-seedance-2-6-261215": { resolutions: ["720p", "1080p", "4k"], maxDuration: 30, videoInput: true },
+  "doubao-seedance-2-6-flash-261215": { resolutions: ["480p", "720p", "1080p"], maxDuration: 30, videoInput: true },
   "doubao-seedance-2-5-260628": { resolutions: ["480p", "720p", "1080p", "4k"], maxDuration: 30, videoInput: true },
   "doubao-seedance-2-5-flash-261115": { resolutions: ["480p", "720p"], maxDuration: 30, videoInput: true },
   "doubao-seedance-2-0-260128": { resolutions: ["480p", "720p", "1080p", "4k"], maxDuration: 15, videoInput: true },
@@ -666,7 +719,13 @@ export function normalizeResolution(value) {
   if (SEEDANCE_RESOLUTIONS.indexOf(raw) >= 0) return raw;
   const parts = raw.replace("*", "x").split("x");
   if (parts.length !== 2) return "720p";
-  const max = Math.max(Number(parts[0]), Number(parts[1]));
+  // Square and 4:3 presets have shorter long edges than their 16:9 tier.
+  const width = Number(parts[0]);
+  const height = Number(parts[1]);
+  const max = Math.max(width, height);
+  for (const resolution of SEEDANCE_RESOLUTIONS) {
+    if (VIDEO_PIXELS[resolution].includes(width * height)) return resolution;
+  }
   if (max >= 3840) return "4k";
   if (max >= 1920) return "1080p";
   if (max >= 1280) return "720p";
@@ -674,7 +733,18 @@ export function normalizeResolution(value) {
 }
 
 function hasVideo(content) {
-  return Array.isArray(content) && content.some((item) => isObject(item) && (item.type === "video_url" || Object.prototype.hasOwnProperty.call(item, "video_url")));
+  return Array.isArray(content) && content.some((item) => isObject(item) && item.type === "video_url");
+}
+
+// The estimate and the wire request must use the same duration. With a
+// reference video Ark can infer an edit, which requires automatic duration.
+function videoDuration(seconds, metadata, profile) {
+  let duration = seconds === undefined ? metadata.duration : Number(seconds);
+  if (duration === undefined) duration = hasVideo(metadata.content) ? -1 : 5;
+  if (duration !== -1 && (!Number.isInteger(duration) || duration < 4 || duration > profile.maxDuration)) {
+    fail("duration must be -1 or between 4 and " + profile.maxDuration);
+  }
+  return duration;
 }
 
 export function videoProfile(ctx) {
@@ -700,16 +770,22 @@ function videoResolution(ctx) {
   return resolution;
 }
 
-function resolutionMaxPixels(resolution) {
-  if (resolution === "480p") return [854, 480];
-  if (resolution === "1080p") return [1920, 1080];
-  if (resolution === "4k") return [3840, 2160];
-  return [1280, 720];
-}
+// Ark's output pixel counts for 16:9, 4:3, 1:1 and 21:9. Portrait
+// orientations use the same area. Adaptive keeps the 16:9 estimate.
+const VIDEO_PIXELS = {
+  "480p": [854 * 480, 752 * 560, 640 * 640, 992 * 432],
+  "720p": [1280 * 720, 1112 * 834, 960 * 960, 1470 * 630],
+  "1080p": [1920 * 1080, 1664 * 1248, 1440 * 1440, 2206 * 946],
+  "4k": [3840 * 2160, 3326 * 2494, 2880 * 2880, 4398 * 1886],
+};
 
-export function estimateTokens(seconds, resolution) {
-  const dims = resolutionMaxPixels(resolution);
-  return (seconds * dims[0] * dims[1] * 24) / 1024;
+export function estimateTokens(seconds, resolution, ratio) {
+  const pixels = VIDEO_PIXELS[resolution] || VIDEO_PIXELS["720p"];
+  let area = pixels[0];
+  if (ratio === "4:3" || ratio === "3:4") area = pixels[1];
+  if (ratio === "1:1") area = pixels[2];
+  if (ratio === "21:9") area = pixels[3];
+  return (seconds * area * 24) / 1024;
 }
 
 function imageModelCandidates(ctx) {
@@ -916,7 +992,9 @@ export const native = {
       if (isObject(item) && item.type === "text" && item.text !== undefined && typeof item.text !== "string") fail("content text must be a string");
     }
     const hasReference = body.content.some((item) => isObject(item) && item.type !== "text");
-    validateVideo(body, videoProfile({ model: model }));
+    const profile = videoProfile({ model: model });
+    videoDuration(undefined, body, profile);
+    validateVideo(body, profile);
     const intent = { kind: "submit", model: model, action: hasReference ? "image_to_video" : "text_to_video", requestBody: { model: model, vendorBody: body } };
     const originTaskIds = draftTaskIds(body.content);
     if (originTaskIds.length) intent.originTaskIds = originTaskIds;
@@ -974,7 +1052,6 @@ function validateVideo(body, profile) {
       allowedFields(value, ["url"]);
     } else fail("unsupported content type");
   }
-  if (body.duration !== undefined && body.duration !== -1 && (!Number.isInteger(body.duration) || body.duration < 4 || body.duration > profile.maxDuration)) fail("duration must be -1 or between 4 and " + profile.maxDuration);
   if (body.resolution !== undefined && !profile.resolutions.includes(body.resolution)) fail("unsupported resolution");
   if (body.ratio !== undefined && !["21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "adaptive"].includes(body.ratio)) fail("unsupported ratio");
   for (const key of ["watermark", "camera_fixed", "generate_audio", "return_last_frame"]) if (body[key] !== undefined && typeof body[key] !== "boolean") fail(key + " must be a boolean");
@@ -1018,12 +1095,13 @@ export function buildSubmitRequest(ctx) {
   if (viaRelay(ctx)) fail(RELAY_VIDEO_ERROR);
   const req = ctx.requestBody || {};
   const resolution = videoResolution(ctx);
+  const profile = videoProfile(ctx);
   if (req.vendorBody) {
     const sent = Object.assign({}, req.vendorBody, { model: ctx.upstreamModel || req.vendorBody.model });
     sent.content = rewriteDraftTaskContent(sent.content, ctx.originTasks);
     if (sent.resolution === undefined) sent.resolution = resolution;
-    if (sent.duration === undefined) sent.duration = hasVideo(sent.content) ? -1 : 5;
-    validateVideo(sent, videoProfile(ctx));
+    sent.duration = videoDuration(undefined, sent, profile);
+    validateVideo(sent, profile);
     return { url: mediaRoot(ctx) + "/api/v3/contents/generations/tasks", method: "POST", headers: jsonHeaders(ctx), body: sent, action: videoAction(sent.content), rewriteModel: sent.model };
   }
   // OpenAI video fields mapped onto Ark's: prompt, images, seconds, size.
@@ -1039,13 +1117,10 @@ export function buildSubmitRequest(ctx) {
   for (const key of ["ratio", "watermark", "seed", "camera_fixed", "generate_audio", "return_last_frame"]) {
     if (req[key] !== undefined && body[key] === undefined) body[key] = req[key];
   }
-  const seconds = Number.parseInt(trimmed(req.seconds), 10);
-  if (seconds > 0 || seconds === -1) body.duration = seconds;
-  // With an input video Ark may treat the task as an edit, which only takes -1.
-  if (body.duration === undefined) body.duration = hasVideo(body.content) ? -1 : 5;
+  body.duration = videoDuration(req.seconds, body, profile);
   body.resolution = resolution;
   body.model = ctx.upstreamModel || body.model;
-  validateVideo(body, videoProfile(ctx));
+  validateVideo(body, profile);
   return { url: mediaRoot(ctx) + "/api/v3/contents/generations/tasks", method: "POST", headers: jsonHeaders(ctx), body: body, action: videoAction(body.content), rewriteModel: body.model };
 }
 
@@ -1118,16 +1193,14 @@ export function extractUsage(ctx) {
   const req = ctx.requestBody || {};
   const metadata = req.vendorBody || req.metadata || {};
   const profile = videoProfile(ctx);
-  // A missing duration or -1 (the model picks) reserves the longest duration.
-  const stated = req.seconds !== undefined ? req.seconds : req.duration !== undefined ? req.duration : metadata.duration;
-  let seconds = stated === undefined ? 5 : typeof stated === "number" || typeof stated === "string" ? Number(stated) : 0;
-  if (!Number.isFinite(seconds) || seconds <= 0) {
-    const frames = Number(metadata.frames);
-    seconds = Number.isFinite(frames) && frames > 0 ? Math.floor(frames / 24) : profile.maxDuration;
-  }
-  seconds = Math.min(Math.max(seconds, 1), profile.maxDuration);
+  const duration = videoDuration(req.seconds, metadata, profile);
+  const video = hasVideo(metadata.content);
+  // Ark meters the total reference clip length, unavailable at submission.
+  // Reserve the input ceiling once and replace the estimate with Ark's usage.
+  const seconds = (duration === -1 ? profile.maxDuration : duration) + (video ? profile.maxDuration : 0);
   const resolution = videoResolution(ctx);
-  return { tokens: estimateTokens(seconds + (hasVideo(metadata.content) ? profile.maxDuration : 0), resolution), resolution: resolution, video_input: hasVideo(metadata.content) ? "video" : "none" };
+  const ratio = metadata.ratio === undefined ? req.ratio : metadata.ratio;
+  return { tokens: estimateTokens(seconds, resolution, ratio), resolution: resolution, video_input: video ? "video" : "none" };
 }
 
 export function extractUsageOnSubmit(ctx, body) {
