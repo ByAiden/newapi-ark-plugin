@@ -1,13 +1,19 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.2.0"
+version: "1.2.1"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
 ---
 
 # Changelog
+
+## [1.2.1]
+
+### Added
+
+- Seedance 2.6 (720p, 1080p, 4K) and 2.6 Flash (480p, 720p, 1080p) on both native Ark and OpenAI video routes. Set each model's resolution and reference video rates using the README expressions.
 
 ## [1.2.0]
 

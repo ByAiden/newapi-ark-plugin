@@ -1,11 +1,17 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.2.0"
+version: "1.2.1"
 locale: "zh-CN"
 ---
 
 # Changelog
+
+## [1.2.1]
+
+### Added
+
+- 新增 Seedance 2.6（720p、1080p、4K）和 2.6 Flash（480p、720p、1080p）。方舟原生接口和 OpenAI 视频接口均可使用这两个模型。请按 README 配置各模型的分辨率与参考视频单价。
 
 ## [1.2.0]
 

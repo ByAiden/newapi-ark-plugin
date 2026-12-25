@@ -381,6 +381,95 @@ test("native Ark task body passes through with explicit resolution", () => {
   assert.equal(buildSubmitRequest(driver(i2.requestBody, { model: body.model, upstreamModel: body.model })).body.duration, -1, "input video without duration sends -1");
 });
 
+const seedance26 = "doubao-seedance-2-6-261215";
+const flash26 = "doubao-seedance-2-6-flash-261215";
+const clip = { type: "video_url", video_url: { url: "https://x/ref.mp4" }, role: "reference_video" };
+
+test("Seedance 2.6 and Flash expose only their supported tiers on both video routes", () => {
+  for (const [model, tiers, invalid] of [[seedance26, ["720p", "1080p", "4k"], "480p"], [flash26, ["480p", "720p", "1080p"], "4k"]]) {
+    const profile = meta.usageProfiles.find((p) => p.models.includes(model));
+    assert.deepEqual(profile.schema.resolution.enum, tiers);
+    assert.ok(meta.routes.some((r) => r.decode === "createTask" && r.models.includes(model)));
+    assert.ok(meta.protocols.some((r) => r.name === "openai_video" && r.models.includes(model)));
+    assert.throws(() => buildSubmitRequest(driver(videoDecode({ model, prompt: "sea", resolution: invalid }).requestBody)), /resolution/);
+    assert.throws(() => extractUsage(driver({ model, seconds: "31" })), /duration/);
+  }
+});
+
+test("2.6 reservations match the submitted duration, aspect ratio and input video", () => {
+  const body = { model: seedance26, resolution: "720p", content: [clip] };
+  const nativeReq = native.createTask({ body: { kind: "json", value: body } });
+  const ctx = driver({ ...nativeReq.requestBody, seconds: "4", ratio: "16:9" });
+  assert.equal(buildSubmitRequest(ctx).body.duration, -1);
+  assert.deepEqual(extractUsage(ctx), { tokens: 1304168, resolution: "720p", video_input: "video" });
+  for (const [model, size, ratio, tier, pixels] of [
+    [seedance26, "2880x2880", "1:1", "4k", 2880 * 2880],
+    [flash26, "1248x1664", "3:4", "1080p", 1248 * 1664],
+    [flash26, "854x480", "16:9", "480p", 854 * 480],
+  ]) {
+    const req = videoDecode({ model, prompt: "sea", seconds: 5, size, ratio, metadata: { content: [clip] } });
+    const mapped = driver(req.requestBody, { upstreamModel: "ep-video" });
+    assert.equal(buildSubmitRequest(mapped).body.resolution, tier);
+    assert.deepEqual(extractUsage(mapped), { tokens: 35 * pixels * 24 / 1024, resolution: tier, video_input: "video" });
+  }
+});
+
+test("2.6 reserves the largest preset only when Ark chooses the aspect ratio", () => {
+  for (const [model, resolution, automatic, wide] of [
+    [seedance26, "720p", 652084, 648000],
+    [flash26, "480p", 301320, 288225],
+  ]) {
+    const body = { model, resolution, prompt: "sea", seconds: 30 };
+    for (const ratio of [undefined, "adaptive", "16:9"]) {
+      const ctx = driver(videoDecode({ ...body, ratio }).requestBody);
+      assert.equal(buildSubmitRequest(ctx).body.ratio, ratio);
+      assert.equal(extractUsage(ctx).tokens, ratio === "16:9" ? wide : automatic);
+    }
+  }
+});
+
+test("2.6 uses the metered receipt across gateways and retries invalid results", () => {
+  for (const model of [seedance26, flash26]) {
+    const req = driver({ model, prompt: "sea", seconds: "5", metadata: { content: [clip] } });
+    const { taskId, state } = parseSubmitResponse(req, { body: { id: "ark" } });
+    const q = { model, taskId, state };
+    const receipt = { id: taskId, status: "succeeded", resolution: "720p", content: { video_url: "https://x/v.mp4" }, usage: { completion_tokens: 194400, total_tokens: 194400 } };
+    const result = parseTaskResult(q, receipt);
+    const facts = { resolution: "720p", tokens: 194400 };
+    assert.deepEqual(extractUsageOnComplete(q, result, receipt), facts);
+    const mid = native.taskStatus({}, { task_id: "middle", status: "SUCCESS", data: receipt });
+    const outer = { ...q, taskId: "middle", upstream: { kind: "new_api" } };
+    assert.deepEqual(extractUsageOnComplete(outer, parseTaskResult(outer, mid), mid), facts);
+    const missingTier = { ...receipt, resolution: undefined, usage: { total_tokens: 194400 } };
+    assert.deepEqual(extractUsageOnComplete(q, parseTaskResult(q, missingTier), missingTier), facts);
+    const plain = driver({ model, prompt: "sea", seconds: "5" });
+    const plainJob = parseSubmitResponse(plain, { body: { id: taskId } });
+    assert.throws(() => parseTaskResult({ model, taskId, state: plainJob.state }, receipt), /receipt/);
+    for (const bad of [{ id: "other" }, { content: {} }, { usage: {} }, { resolution: "1080p" },
+      { usage: { completion_tokens: 194400, total_tokens: 108000 } }, { usage: { completion_tokens: 900000 } }]) {
+      const reply = { ...receipt, ...bad };
+      assert.throws(() => parseTaskResult(q, reply), /Seedance/);
+      assert.equal(extractUsageOnComplete(q, {}, reply), null);
+    }
+    for (const status of ["failed", "cancelled", "expired"]) {
+      const failed = { id: taskId, status };
+      assert.equal(parseTaskResult(q, failed).status, "FAILURE");
+      assert.equal(extractUsageOnComplete(q, {}, failed), null);
+      assert.throws(() => parseTaskResult(q, { id: "other", status }), /task id/);
+    }
+  }
+});
+
+test("existing Seedance models keep 1.2.0 reservations and query behavior", () => {
+  const model = "doubao-seedance-2-5-260628";
+  assert.equal(extractUsage(driver({ model, metadata: { content: [clip] } })).tokens, 756000);
+  const oldFlash = videoDecode({ model: "doubao-seedance-2-5-flash-261115", prompt: "sea", size: "1440x1440" });
+  assert.equal(buildSubmitRequest(driver(oldFlash.requestBody)).body.resolution, "720p");
+  const q = { model, taskId: "old" };
+  const receipt = { id: "old", status: "succeeded", content: { video_url: "https://x/v.mp4" }, usage: { completion_tokens: 972000 } };
+  assert.deepEqual(extractUsageOnComplete(q, parseTaskResult(q, receipt), receipt), { tokens: 972000 });
+});
+
 test("video task lifecycle", () => {
   const q = deepFreeze({ taskId: "cgt-1", baseUrl: PREFIXED, apiKey: "test-key", model: VID, upstreamModel: VID, upstream: { kind: "vendor" } });
   assert.deepEqual(buildQueryRequest(q), { url: BASE + "/api/v3/contents/generations/tasks/cgt-1", method: "GET", headers: { Accept: "application/json", Authorization: "Bearer test-key" } });
