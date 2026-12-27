@@ -17,9 +17,58 @@ locale: zh-CN
 
 需要 new-api v1.0.0-rc.50 或更高版本（支持 provider 插件与 usage profiles）。插件 key 为 `byaiden_ark`。
 
+## 豆包语音
+
+新增一个类型 61 渠道，绑定本插件，将 `upstreamType` 设为 `speech`，Base URL 填 `https://openspeech.bytedance.com`，Key 填新版语音控制台独立的 `X-Api-Key` 值。客户端只使用网关 Bearer 令牌。请勿混用方舟、语音和中转密钥，插件无法从任意字符串判断密钥归属。
+
+选择插件时宿主会填入全部模型。语音渠道仅保留下表四项，方舟和兼容中转渠道移除这四项，已有渠道升级前请备份模型列表。语音未提供可核实的模型发现接口，“获取模型列表”会在发请求前提示手动配置。按实际开通的资源删减模型。
+
+以下为官方按量后付费人民币数值示例，在两层分别设置模型默认表达式。网关按美元计价时请自行换算。插件不写入价格。
+
+| 模型 | 计费 | 表达式 |
+| --- | --- | --- |
+| `seed-tts-2.0-native` | ¥3 / 10,000 字符 | `tier("base", u("characters") * 0.0003)` |
+| `seed-tts-2.0` | ¥3 / 10,000 字符 | `tier("base", p * 300)` |
+| `volc.seedasr.auc` | ASR 2.0 ¥0.8 / 小时 | `tier("base", u("seconds") * 0.00022222222222222223)` |
+| `volc.bigasr.auc` | ASR 1.0 ¥2.3 / 小时 | `tier("base", u("seconds") * 0.0006388888888888888)` |
+
+#### HTTP TTS
+
+`POST /byaiden_ark/api/v3/tts/unidirectional` · `POST /byaiden_ark/api/v3/tts/unidirectional/sse`
+
+```json
+{"model":"seed-tts-2.0","req_params":{"text":"你好","speaker":"zh_female_vv_uranus_bigtts","audio_params":{"format":"mp3","sample_rate":24000}}}
+```
+
+#### OpenAI
+
+`POST /v1/audio/speech`
+
+```json
+{"model":"seed-tts-2.0","input":"你好","voice":"zh_female_vv_uranus_bigtts","response_format":"mp3"}
+```
+
+#### ASR
+
+`POST /byaiden_ark/api/v3/auc/bigmodel/submit`
+
+```json
+{"model":"volc.seedasr.auc","audio":{"url":"https://example.org/audio.wav","format":"wav"},"request":{"model_name":"bigmodel","enable_itn":true,"show_utterances":true}}
+```
+
+`GET /byaiden_ark/api/v3/auc/bigmodel/query/TASK_ID`
+
+原生 HTTP 的两个入口均使用官方 SSE 接口。用 JSON 请求，按事件 352 顺序分别解码 `data` 中的 Base64 音频，事件 152 的 `code` 为 20000000 才表示完成。不返回裸 Chunked JSON。支持 mp3、pcm、ogg_opus，按 Unicode 字符预扣，优先按末帧 `usage.text_words` 结算，缺失时保留估算。原生解码固定使用独立计费名 `seed-tts-2.0-native`。请使用原生路径获取音频。流已输出后无法撤回，客户端中断可能保留预扣。
+
+OpenAI 入口传官方音色 ID，返回 MP3 或 24 kHz PCM 字节，仅支持正常语速。宿主使用输入字符 `p`，无法用上游末帧修正普通音频响应。双层时，外层为此模型单独配置类型 1 指向中层根地址。其余三项在两层启用相同插件，外层类型 60 绑定上游任务插件，填中层根地址和中层令牌，中层类型 61 直连语音服务。
+
+识别请替换为上游可读取的 URL，文件小于 512 MB、时长小于 5 小时。格式支持 wav、mp3、ogg、spx、amr、aac、m4a。将提交返回的网关 `task_id` 替换 `TASK_ID`，轮询至 `SUCCESS` 或 `FAILURE`。上游查询为 POST 加空 JSON 和私有请求头，客户端查询使用网关 GET。成功返回 `result.text`、可选分句及 `audio_info.duration` 毫秒。两款标准版均按 18,000 秒预扣，拒绝自报时长，成功按毫秒除以 1000 结算，失败退款，未知码保持 `UNKNOWN`。为兼容 rc.51 的 128 次及 3600 秒上限，原生字符和秒数均使用 `credit` 数值字段。标准版仅 URL 异步，可等待数小时，因此未注册同步文件上传 `/v1/audio/transcriptions`，也不调用独立极速资源。只接受示例中的基本参数、可选 `user.uid`、合成音频参数 `speech_rate`、`loudness_rate` 和识别开关 `enable_punc`、`enable_ddc`。不支持回调或跨资源模型映射。
+
+[HTTP](https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-text-to-speech-http?lang=zh) · [SSE](https://docs.volcengine.com/docs/doubao-voice/http-chunked-sse-unidirectional-streaming-v3?lang=zh) · [ASR](https://docs.volcengine.com/docs/doubao-voice/access-must-read-1?lang=zh) · [Submit](https://docs.volcengine.com/docs/doubao-voice/task-submission-http-1?lang=zh) · [Query](https://docs.volcengine.com/docs/doubao-voice/result-query-http-1?lang=zh) · [Status](https://docs.volcengine.com/docs/doubao-voice/large-model-recording-file-recognition-standard-version-api?lang=zh) · [CNY](https://docs.volcengine.com/docs/doubao-voice/billing-instructions?lang=zh)
+
 ## 渠道设置
 
-1. 安装插件后，新建一个类型为“任务插件”的渠道并绑定本插件。选择插件后，渠道模型列表会填入下方全部模型。
+1. 安装插件后，新建一个类型为“任务插件”的渠道并绑定本插件。请从自动填入的列表中移除四个语音模型。
 2. Key：方舟控制台“API Key 管理”中的方舟 API Key。上游类型（渠道设置）保持“火山方舟”；对接中转见下方“上游类型”。
 3. Base URL：留空即使用北京地域的方舟 API（`https://ark.cn-beijing.volces.com`），使用以下默认路径：
 
@@ -42,7 +91,7 @@ locale: zh-CN
 
 ## 上游类型
 
-渠道设置 **上游类型** 决定渠道把请求发往哪里：
+`speech` 按上文豆包语音配置。以下两种模式获取列表时都排除四个语音模型。
 
 | | 火山方舟（默认） | OpenAI 兼容中转 |
 | --- | --- | --- |
@@ -52,7 +101,7 @@ locale: zh-CN
 | 向量 | 方舟多模态向量 | 中转的 `/v1/embeddings`，请求原样发送 |
 | 图片 | 方舟 `/api/v3/images/generations` | 中转的 `/v1/images/generations`，请求体相同（含方舟字段）；不支持流式 |
 | 视频 | 方舟任务接口 | 不可用：Seedance 请求直接报错，不计费 |
-| 获取模型列表 | 方舟列表（过滤后）加全部图片和视频模型 | 中转 `/v1/models` 返回的列表，原样保留 |
+| 获取模型列表 | 方舟列表（过滤后）加全部图片和视频模型 | 中转 `/v1/models` 列表，排除语音模型 |
 
 使用中转时，文本和向量按中转返回的 usage 计费，与普通 OpenAI 渠道相同。图片使用与方舟相同的任务计费字段和表达式：OpenAI 图片回复不含每张图的尺寸，因此每张交付的图片按请求的 `size` 所在档位计费（未传时为 2K），`input_images` 为发送的参考图数量。Claude Messages 需要中转支持 `/v1/messages`。中转渠道的 Base URL 若为方舟地址（`volces.com`），保存时会被拒绝并提示如何修改。在 New API 渠道上（见“经由另一个 New API 网关”）此设置不生效。
 

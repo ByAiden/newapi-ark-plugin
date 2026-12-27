@@ -1736,6 +1736,841 @@
         "abc-123"
       ],
       "expected": null
+    },
+    {
+      "name": "recording decoder",
+      "hook": "native",
+      "member": "recognize",
+      "args": [
+        {
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "volc.seedasr.auc",
+              "audio": {
+                "format": "wav",
+                "url": "https://example.org/a.wav"
+              },
+              "request": {
+                "model_name": "bigmodel"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "model": "volc.seedasr.auc",
+        "action": "recognize",
+        "requestBody": {
+          "model": "volc.seedasr.auc",
+          "audio": {
+            "format": "wav",
+            "url": "https://example.org/a.wav"
+          },
+          "request": {
+            "model_name": "bigmodel"
+          }
+        },
+        "originTaskIds": []
+      }
+    },
+    {
+      "name": "reserve recording",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        }
+      ],
+      "expected": {
+        "seconds": 18000
+      }
+    },
+    {
+      "name": "submit by header",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "headers": {
+            "X-Api-Status-Code": [
+              "20000000"
+            ],
+            "X-Api-Request-Id": [
+              "recording"
+            ]
+          },
+          "body": {}
+        }
+      ],
+      "expected": {
+        "taskId": "recording",
+        "taskData": {}
+      }
+    },
+    {
+      "name": "missing submission headers",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "headers": {},
+          "body": {}
+        }
+      ],
+      "expectedError": "recording submission failed"
+    },
+    {
+      "name": "query recording",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        }
+      ],
+      "expected": {
+        "url": "https://openspeech.bytedance.com/api/v3/auc/bigmodel/query",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "X-Api-Key": "test-key",
+          "X-Api-Resource-Id": "volc.seedasr.auc",
+          "X-Api-Request-Id": "recording"
+        },
+        "body": {}
+      }
+    },
+    {
+      "name": "recording status 20000000",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "audio_info": {
+            "duration": 12345
+          },
+          "result": {
+            "text": "hello"
+          }
+        },
+        {
+          "headers": {
+            "X-Api-Status-Code": "20000000"
+          }
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "name": "recording status 20000001",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "audio_info": {
+            "duration": 12345
+          },
+          "result": {
+            "text": "hello"
+          }
+        },
+        {
+          "headers": {
+            "X-Api-Status-Code": "20000001"
+          }
+        }
+      ],
+      "expected": {
+        "status": "IN_PROGRESS"
+      }
+    },
+    {
+      "name": "recording status 20000002",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "audio_info": {
+            "duration": 12345
+          },
+          "result": {
+            "text": "hello"
+          }
+        },
+        {
+          "headers": {
+            "X-Api-Status-Code": "20000002"
+          }
+        }
+      ],
+      "expected": {
+        "status": "QUEUED"
+      }
+    },
+    {
+      "name": "recording status 45000151",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "audio_info": {
+            "duration": 12345
+          },
+          "result": {
+            "text": "hello"
+          }
+        },
+        {
+          "headers": {
+            "X-Api-Status-Code": "45000151"
+          }
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "reason": "recording recognition failed"
+      }
+    },
+    {
+      "name": "recording status 99999999",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "audio_info": {
+            "duration": 12345
+          },
+          "result": {
+            "text": "hello"
+          }
+        },
+        {
+          "headers": {
+            "X-Api-Status-Code": "99999999"
+          }
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN"
+      }
+    },
+    {
+      "name": "actual milliseconds",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "audio_info": {
+            "duration": 12345
+          },
+          "result": {
+            "text": "hello"
+          }
+        }
+      ],
+      "expected": {
+        "seconds": 12.345
+      }
+    },
+    {
+      "name": "middle recording",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "model": "volc.seedasr.auc",
+            "audio": {
+              "format": "wav",
+              "url": "https://example.org/a.wav"
+            },
+            "request": {
+              "model_name": "bigmodel"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "volc.seedasr.auc",
+          "upstreamModel": "volc.seedasr.auc",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "publicTaskId": "task_public",
+          "action": "recognize",
+          "taskId": "recording"
+        }
+      ],
+      "expected": {
+        "method": "POST",
+        "url": "https://middle.example/byaiden_ark/api/v3/auc/bigmodel/submit",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "volc.seedasr.auc",
+          "audio": {
+            "format": "wav",
+            "url": "https://example.org/a.wav"
+          },
+          "request": {
+            "model_name": "bigmodel"
+          }
+        }
+      }
+    },
+    {
+      "name": "reserve characters",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "req_params": {
+              "speaker": "zh_female_vv_uranus_bigtts",
+              "text": "你好",
+              "audio_params": {
+                "format": "mp3"
+              }
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "seed-tts-2.0-native",
+          "upstreamModel": "seed-tts-2.0-native",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "synthesize"
+        }
+      ],
+      "expected": {
+        "characters": 2
+      }
+    },
+    {
+      "name": "audio frame",
+      "hook": "parseSubmitEvent",
+      "args": [
+        {
+          "requestBody": {
+            "req_params": {
+              "speaker": "zh_female_vv_uranus_bigtts",
+              "text": "你好",
+              "audio_params": {
+                "format": "mp3"
+              }
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "seed-tts-2.0-native",
+          "upstreamModel": "seed-tts-2.0-native",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "synthesize"
+        },
+        {
+          "data": "{\"code\":0,\"data\":\"YQ==\"}"
+        },
+        null
+      ],
+      "expected": {
+        "state": {
+          "audio": true
+        },
+        "done": false
+      }
+    },
+    {
+      "name": "final usage",
+      "hook": "parseSubmitEvent",
+      "args": [
+        {
+          "requestBody": {
+            "req_params": {
+              "speaker": "zh_female_vv_uranus_bigtts",
+              "text": "你好",
+              "audio_params": {
+                "format": "mp3"
+              }
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "seed-tts-2.0-native",
+          "upstreamModel": "seed-tts-2.0-native",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "synthesize"
+        },
+        {
+          "data": "{\"code\":20000000,\"usage\":{\"text_words\":1}}"
+        },
+        {
+          "audio": true
+        }
+      ],
+      "expected": {
+        "state": {
+          "audio": true,
+          "code": 20000000,
+          "usage": {
+            "text_words": 1
+          }
+        },
+        "done": true
+      }
+    },
+    {
+      "name": "synthesis failure releases hold",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "req_params": {
+              "speaker": "zh_female_vv_uranus_bigtts",
+              "text": "你好",
+              "audio_params": {
+                "format": "mp3"
+              }
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "seed-tts-2.0-native",
+          "upstreamModel": "seed-tts-2.0-native",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "synthesize"
+        },
+        {
+          "body": {
+            "failed": true
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "task_public",
+        "taskData": {
+          "failed": true
+        },
+        "immediate": {
+          "status": "FAILURE",
+          "reason": "speech synthesis failed"
+        }
+      }
+    },
+    {
+      "name": "speech usage",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "requestBody": {
+            "req_params": {
+              "speaker": "zh_female_vv_uranus_bigtts",
+              "text": "你好",
+              "audio_params": {
+                "format": "mp3"
+              }
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json"
+          },
+          "model": "seed-tts-2.0-native",
+          "upstreamModel": "seed-tts-2.0-native",
+          "baseUrl": "https://openspeech.bytedance.com",
+          "apiKey": "test-key",
+          "authHeader": "test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {
+            "upstreamType": "speech"
+          },
+          "publicTaskId": "task_public",
+          "action": "synthesize"
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "usage": {
+            "text_words": 1
+          }
+        }
+      ],
+      "expected": {
+        "characters": 1
+      }
+    },
+    {
+      "name": "speech cannot fetch Ark list",
+      "hook": "signRequest",
+      "args": [
+        {
+          "baseUrl": "https://openspeech.bytedance.com",
+          "config": {
+            "upstreamType": "speech"
+          }
+        },
+        {
+          "url": "https://openspeech.bytedance.com/api/v3/models"
+        }
+      ],
+      "expectedError": "Speech has no model discovery API. Set speech models manuall"
+    },
+    {
+      "name": "audio bytes",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "baseUrl": "https://openspeech.bytedance.com",
+          "config": {
+            "upstreamType": "speech"
+          },
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "data": "{\"code\":0,\"data\":\"YQ==\"}"
+        }
+      ],
+      "expected": {
+        "chunks": [
+          {
+            "bodyBase64": "YQ=="
+          }
+        ],
+        "contentType": "audio/mpeg",
+        "state": {
+          "format": "mp3",
+          "audio": true
+        }
+      }
     }
   ]
 }

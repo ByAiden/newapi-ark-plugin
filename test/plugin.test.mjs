@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const SPEECH = ["seed-tts-2.0-native","volc.seedasr.auc","volc.bigasr.auc"];
 const plugin = await import("../plugin.js");
 const {
   meta, PLUGIN_KEY, MODEL_IDS, TEXT_MODELS, EMBEDDING_MODELS, IMAGE_MODELS, VIDEO_MODELS,
@@ -84,20 +85,20 @@ test("manifest identity", () => {
 test("model constants match the manifest without placeholder models", () => {
   assert.deepEqual(meta.models, MODEL_IDS);
   assert.equal(new Set(MODEL_IDS).size, MODEL_IDS.length);
-  for (const id of MODEL_IDS) assert.match(id, /^(doubao|deepseek|glm|kimi)-[a-z0-9-]+$/);
-  assert.deepEqual(MODEL_IDS, [].concat(TEXT_MODELS, EMBEDDING_MODELS, IMAGES, VIDEOS));
+  for (const id of MODEL_IDS.filter(id=>!SPEECH.includes(id) && id !== plugin.TTS)) assert.match(id, /^(doubao|deepseek|glm|kimi)-[a-z0-9-]+$/);
+  assert.deepEqual(MODEL_IDS, [].concat(TEXT_MODELS, EMBEDDING_MODELS, IMAGES, VIDEOS, SPEECH, [plugin.TTS]));
 });
 
 test("routes, protocols and relay", () => {
   assert.deepEqual(meta.protocols, [{ name: "openai_image", models: IMAGES }, { name: "openai_video", models: VIDEOS }]);
   const paths = meta.relay.map((r) => r.incoming_path);
-  assert.deepEqual(paths, ["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/embeddings", "/v1/models"]);
-  for (const route of meta.relay) assert.equal(route.models, undefined, "relay routes pass any model through");
+  assert.deepEqual(paths, ["/v1/audio/speech", "/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/embeddings", "/v1/models"]);
+  for (const route of meta.relay.slice(1)) assert.equal(route.models, undefined, "relay routes pass any model through");
   assert.equal(meta.relay.find((r) => r.incoming_path === "/v1/models").converter, "plugin");
   for (const route of meta.routes) assert.ok(route.path.startsWith("/api/v3/"));
   for (const route of meta.routes.filter((r) => r.type === "submit")) {
     assert.ok(native[route.decode] && native[route.render]);
-    assert.ok(route.models.every((m) => IMAGES.includes(m) || VIDEOS.includes(m)));
+    assert.ok(route.models.every((m) => IMAGES.includes(m) || VIDEOS.includes(m) || SPEECH.includes(m) || m === plugin.TTS));
   }
 });
 
@@ -108,7 +109,7 @@ test("usage profiles cover every task model with complete examples", () => {
     for (const example of profile.examples) assert.deepEqual(Object.keys(example.facts).sort(), Object.keys(profile.schema).sort(), example.label);
     for (const field of Object.values(profile.schema)) if (field.description) assert.match(field.description.en, /unit price|resolution|input|enabled/);
   }
-  assert.deepEqual(covered.sort(), IMAGES.concat(VIDEOS).sort());
+  assert.deepEqual(covered.sort(), IMAGES.concat(VIDEOS,SPEECH).sort());
 });
 
 // --- addresses ---------------------------------------------------------------
@@ -485,7 +486,7 @@ test("upstream type channel setting", () => {
   const field = meta.channelConfig.properties.upstreamType;
   assert.equal(meta.channelConfig.type, "object");
   assert.equal(field.type, "string");
-  assert.deepEqual(field.enum, ["ark", "openai"]);
+  assert.deepEqual(field.enum, ["ark", "openai", "speech"]);
   assert.equal(field.default, "ark");
   assert.equal(field.enumTitles.length, field.enum.length);
   for (const text of [field.title, field.description].concat(field.enumTitles)) assert.ok(text.en && text.zh);

@@ -112,5 +112,30 @@ add("relay key on the Ark address", "checkKey", [{ baseUrl: BASE, config: RC }, 
 add("empty key", "checkKey", [{ baseUrl: BASE, config: {} }, " "]);
 add("good key", "checkKey", [{ baseUrl: PREFIXED, config: {} }, "abc-123"]);
 
+// Speech fixtures keep random request IDs out of expected descriptors.
+const voice = {baseUrl:"https://openspeech.bytedance.com",config:{upstreamType:"speech"}};
+const recording = {model:p.ASR[0],audio:{format:"wav",url:"https://example.org/a.wav"},request:{model_name:"bigmodel"}};
+const rec = drv(recording,{...voice,action:"recognize",taskId:"recording"});
+const ok = {audio_info:{duration:12345},result:{text:"hello"}};
+const decoded = {body:{kind:"json",value:recording}};
+cases.push({name:"recording decoder",hook:"native",member:"recognize",args:[decoded],expected:p.native.recognize(decoded)});
+add("reserve recording", "extractUsage", [rec]);
+add("submit by header", "parseSubmitResponse", [rec,{headers:{"X-Api-Status-Code":["20000000"],"X-Api-Request-Id":["recording"]},body:{}}]);
+addError("missing submission headers", "parseSubmitResponse", [rec,{headers:{},body:{}}]);
+add("query recording", "buildQueryRequest", [rec]);
+for (const status of ["20000000","20000001","20000002","45000151","99999999"]) {
+  add("recording status "+status,"parseTaskResult",[rec,ok,{headers:{"X-Api-Status-Code":status}}]);
+}
+add("actual milliseconds", "extractUsageOnComplete", [rec,{status:"SUCCESS"},ok]);
+add("middle recording", "buildSubmitRequest", [{...rec,baseUrl:"https://middle.example",config:{},upstream:{kind:"new_api"}}]);
+const speech = drv({req_params:{speaker:"zh_female_vv_uranus_bigtts",text:"你好",audio_params:{format:"mp3"}}},{...voice,model:p.TTS_NATIVE,upstreamModel:p.TTS_NATIVE,action:"synthesize"});
+add("reserve characters","extractUsage",[speech]);
+add("audio frame","parseSubmitEvent",[speech,{data:'{"code":0,"data":"YQ=="}'},null]);
+add("final usage","parseSubmitEvent",[speech,{data:'{"code":20000000,"usage":{"text_words":1}}'},{audio:true}]);
+add("synthesis failure releases hold","parseSubmitResponse",[speech,{body:{failed:true}}]);
+add("speech usage","extractUsageOnComplete",[speech,{status:"SUCCESS"},{usage:{text_words:1}}]);
+addError("speech cannot fetch Ark list","signRequest",[voice,{url:voice.baseUrl+"/api/v3/models"}]);
+add("audio bytes","convertStreamEvent",[{...voice,path:"/v1/audio/speech",state:{format:"mp3"}},{data:'{"code":0,"data":"YQ=="}'}]);
+
 writeFileSync(repo + "/test/golden.json", JSON.stringify({ unixNow: 1794880000, cases }, null, 2) + "\n");
 console.log("cases:", cases.length);

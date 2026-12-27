@@ -19,9 +19,58 @@ The channel can also point at an OpenAI-compatible relay instead of Ark (see Ups
 
 Requires new-api v1.0.0-rc.50 or later (provider plugins with usage profiles). The plugin key is `byaiden_ark`.
 
+## Doubao Speech
+
+Create a separate type 61 channel bound to this plugin. Set `upstreamType` to `speech`, Base URL to `https://openspeech.bytedance.com` and Key to the dedicated `X-Api-Key` value from the new Speech console. Clients send only a gateway Bearer token. Keep Ark, relay and Speech keys separate. A key string alone cannot establish its issuer.
+
+Selecting the plugin fills in every model. Keep only the four rows below on Speech and remove them from Ark and relay channels. Back up existing lists before switching. Speech has no verified discovery endpoint. Fetch models stops before sending a request and asks for manual configuration. Keep only enabled resources.
+
+Set model-level expressions on both gateways. These examples use the numeric CNY pay-as-you-go rates. Convert them for USD accounts. The plugin sets no prices.
+
+| Model | Rate | Expression |
+| --- | --- | --- |
+| `seed-tts-2.0-native` | ¥3 / 10,000 chars | `tier("base", u("characters") * 0.0003)` |
+| `seed-tts-2.0` | ¥3 / 10,000 chars | `tier("base", p * 300)` |
+| `volc.seedasr.auc` | ASR 2.0 ¥0.8 / h | `tier("base", u("seconds") * 0.00022222222222222223)` |
+| `volc.bigasr.auc` | ASR 1.0 ¥2.3 / h | `tier("base", u("seconds") * 0.0006388888888888888)` |
+
+#### HTTP TTS
+
+`POST /byaiden_ark/api/v3/tts/unidirectional` · `POST /byaiden_ark/api/v3/tts/unidirectional/sse`
+
+```json
+{"model":"seed-tts-2.0","req_params":{"text":"你好","speaker":"zh_female_vv_uranus_bigtts","audio_params":{"format":"mp3","sample_rate":24000}}}
+```
+
+#### OpenAI
+
+`POST /v1/audio/speech`
+
+```json
+{"model":"seed-tts-2.0","input":"你好","voice":"zh_female_vv_uranus_bigtts","response_format":"mp3"}
+```
+
+#### ASR
+
+`POST /byaiden_ark/api/v3/auc/bigmodel/submit`
+
+```json
+{"model":"volc.seedasr.auc","audio":{"url":"https://example.org/audio.wav","format":"wav"},"request":{"model_name":"bigmodel","enable_itn":true,"show_utterances":true}}
+```
+
+`GET /byaiden_ark/api/v3/auc/bigmodel/query/TASK_ID`
+
+Both native HTTP paths return the official SSE stream. Send JSON. Decode each event 352 Base64 `data` separately in order. Event 152 with `code` 20000000 completes synthesis. Raw chunked JSON framing is unavailable. Supported formats are mp3, pcm and ogg_opus. The decoder selects `seed-tts-2.0-native` for billing. Reserve Unicode code points and settle on final `usage.text_words` when present. Use the native paths for audio. Already streamed bytes cannot be recalled. Disconnects may retain the reservation.
+
+OpenAI speech accepts an official voice ID and emits MP3 or 24 kHz PCM at normal speed. The host bills input characters `p` for binary output and cannot apply the terminal vendor count. Use a separate type 1 outer channel to the middle root for this model. For the other three rows, enable this plugin on both gateways, bind it as the upstream task plugin on an outer type 60 channel with the middle root and token, and use type 61 on the middle gateway.
+
+Replace the URL with a vendor-readable file under 512 MB and five hours. Formats include wav, mp3, ogg, spx, amr, aac and m4a. Replace TASK_ID with the returned gateway `task_id` and poll until `SUCCESS` or `FAILURE`. The gateway GET maps to an upstream POST with empty JSON and private request headers. Success includes `result.text`, optional utterances and `audio_info.duration` in milliseconds. Both standard resources reserve 18,000 seconds, reject client duration claims, settle on milliseconds divided by 1000 and refund failures. Unrecognized codes yield `UNKNOWN`. The numeric `credit` unit carries characters and seconds because rc.51 caps counts at 128 and seconds at 3600. Standard recognition needs an asynchronous URL job that can take hours. Synchronous file uploads to `/v1/audio/transcriptions` are unavailable. The independent turbo resource is never used. Supported fields follow the examples with optional `user.uid`, synthesis audio parameters `speech_rate`, `loudness_rate` and recognition switches `enable_punc`, `enable_ddc`. Callbacks and cross-resource mappings are disabled.
+
+[HTTP](https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-text-to-speech-http?lang=zh) · [SSE](https://docs.volcengine.com/docs/doubao-voice/http-chunked-sse-unidirectional-streaming-v3?lang=zh) · [ASR](https://docs.volcengine.com/docs/doubao-voice/access-must-read-1?lang=zh) · [Submit](https://docs.volcengine.com/docs/doubao-voice/task-submission-http-1?lang=zh) · [Query](https://docs.volcengine.com/docs/doubao-voice/result-query-http-1?lang=zh) · [Status](https://docs.volcengine.com/docs/doubao-voice/large-model-recording-file-recognition-standard-version-api?lang=zh) · [CNY](https://docs.volcengine.com/docs/doubao-voice/billing-instructions?lang=zh)
+
 ## Channel setup
 
-1. Install the plugin, then add ONE channel of type Task Plugin and bind it to this plugin. Selecting the plugin fills the channel model list with every model below.
+1. Install the plugin, then add ONE channel of type Task Plugin and bind it to this plugin. Remove the four Speech rows from the prefilled list.
 2. Key: an Ark API key from the Ark console (API Key management). Upstream type (channel setting) stays `Volcengine Ark`; for a relay see Upstream type below.
 3. Base URL: leave it empty for the Ark API in Beijing (`https://ark.cn-beijing.volces.com`). The default paths are used:
 
@@ -44,7 +93,7 @@ The built-in `doubao` plugin serves the same Seedance and Seedream models on the
 
 ## Upstream type
 
-The channel setting **Upstream type** chooses where the channel sends requests:
+For `speech`, follow Doubao Speech above. The other two modes exclude the four speech names when fetching models.
 
 | | Volcengine Ark (default) | OpenAI-compatible relay |
 | --- | --- | --- |
@@ -54,7 +103,7 @@ The channel setting **Upstream type** chooses where the channel sends requests:
 | Embeddings | Ark multimodal embeddings | the relay's `/v1/embeddings`, request as sent |
 | Images | Ark's `/api/v3/images/generations` | the relay's `/v1/images/generations` with the same body (Ark fields included); no streaming |
 | Video | Ark's task endpoints | not available: Seedance requests are refused with an error and not billed |
-| Fetch models | Ark's list, filtered, plus every image and video model | the relay's `/v1/models` list as it is |
+| Fetch models | Ark's list, filtered, plus every image and video model | the relay's `/v1/models` list excluding speech names |
 
 On a relay, text and embeddings are billed from the usage the relay reports, as on any OpenAI channel. Images use the same task facts and expressions as on Ark: OpenAI image replies carry no per-image size, so each delivered image is billed at the tier of the requested `size` (2K when none is sent), and `input_images` counts the reference images sent. Claude Messages needs a relay that serves `/v1/messages`. Saving a relay channel whose Base URL is an Ark address (`volces.com`) is refused with a message saying what to change. On a New API channel (Through another New API gateway) the setting does not apply.
 

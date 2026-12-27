@@ -1,19 +1,14 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.2.0"
+version: "1.3.0"
 locale: "zh-CN"
 ---
 
 # Changelog
 
-## [1.2.0]
+## [1.3.0]
 
 ### Added
 
-- `doubao-seedream-5-5-261028` 自定义尺寸上限提高到 8,294,400 像素（例如 `2880x2880`、`3840x2160`；原为 4,624,220）。预设仍为 `1K`、`1.5K`、`2K`；Seedream 5.0 pro / flash 和 4.0 的限制不变。
-- Seedream 5.5 新增计费字段 `images_above_4_63m`：交付图片中超过 4.63M 像素的张数（图层拆分时按每个图层计），按返回的图片尺寸结算。这些图片仍计入 `images_above_1_5k`，因此 `images_above_4_63m` 只计第三档的加价。README 新表达式：`tier("base", u("images_up_to_1_5k") * 0.13 + u("images_above_1_5k") * 0.23 + u("images_above_4_63m") * 0.29 + u("input_images") * 0.05)`（超过 4.63M 像素的图片每张 0.23 + 0.29 = 0.52 元）。
-
-### Migration
-
-- 请把 Seedream 5.5 的价格换成新表达式，并保存为本插件单独设置的价格（new-api 内置的 `doubao` 插件也声明了该模型，模型级价格会拒绝 `images_above_4_63m`）。更换前，1.1.x 版表达式对超过 4.63M 像素的图片按 0.23 元计费（每张比刊例价少 0.29 元），不会按 0 计费。
+- 增加独立豆包语音渠道，支持 HTTP 合成、OpenAI 语音输出和标准版录音文件异步识别。原生合成按字符、识别按时长结算，支持双层网关。

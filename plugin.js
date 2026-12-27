@@ -34,15 +34,16 @@ export const meta = {
   "apiVersion": 1,
   "key": "byaiden_ark",
   "name": { "en": "Volcengine Ark", "zh": "火山方舟" },
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": {
-    "en": "Volcengine Ark text, embedding, Seedream image and Seedance video models on one channel",
-    "zh": "一个渠道接入火山方舟文本、向量、Seedream 图片与 Seedance 视频模型"
+    "en": "Ark text, embeddings, Seedream and Seedance, plus a separate Doubao Speech channel",
+    "zh": "火山方舟文本、向量、Seedream 图片、Seedance 视频及独立豆包语音渠道"
   },
   "icon": "Volcengine.Color",
   "website": "https://www.volcengine.com/docs/82379",
   "baseUrl": "https://ark.cn-beijing.volces.com",
+  "auth": { "type": "api_key" },
   "upstreams": ["vendor", "new_api"],
   "models": [
     "doubao-seed-evolving",
@@ -68,7 +69,11 @@ export const meta = {
     "doubao-seedance-2-5-flash-261115",
     "doubao-seedance-2-0-260128",
     "doubao-seedance-2-0-fast-260128",
-    "doubao-seedance-2-0-mini-260615"
+    "doubao-seedance-2-0-mini-260615",
+    "seed-tts-2.0-native",
+    "volc.seedasr.auc",
+    "volc.bigasr.auc",
+    "seed-tts-2.0"
   ],
   "fetchMode": "per_task",
   "submitResponseTypes": ["json", "sse"],
@@ -265,9 +270,46 @@ export const meta = {
         },
         { "label": "2K · 4-image group", "facts": {"images_up_to_1_5k": 0, "images_above_1_5k": 4, "input_images": 0}}
       ]
+    },
+    {
+      "models": ["volc.seedasr.auc", "volc.bigasr.auc"],
+      "schema": { "seconds": {"type": "number", "unit": "credit", "description": {"en": "Recording second unit price", "zh": "录音每秒单价"}}},
+      "examples": [{"label": "60 s", "facts": {"seconds": 60}}]
+    },
+    {
+      "models": ["seed-tts-2.0-native"],
+      "schema": { "characters": {"type": "number", "unit": "credit", "description": {"en": "Character unit price", "zh": "字符单价"}}},
+      "examples": [{"label": "100 characters", "facts": {"characters": 100}}]
     }
   ],
   "routes": [
+    {
+      "method": "POST",
+      "path": "/api/v3/auc/bigmodel/submit",
+      "type": "submit",
+      "models": ["volc.seedasr.auc", "volc.bigasr.auc"],
+      "decode": "recognize",
+      "render": "recognition"
+    },
+    { "method": "GET", "path": "/api/v3/auc/bigmodel/query/:task_id", "type": "query", "render": "recognition" },
+    {
+      "method": "POST",
+      "path": "/api/v3/tts/unidirectional",
+      "type": "submit",
+      "models": ["seed-tts-2.0", "seed-tts-2.0-native"],
+      "decode": "synthesize",
+      "render": "synthesisResult",
+      "retainResult": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/tts/unidirectional/sse",
+      "type": "submit",
+      "models": ["seed-tts-2.0", "seed-tts-2.0-native"],
+      "decode": "synthesize",
+      "render": "synthesisResult",
+      "retainResult": false
+    },
     {
       "method": "POST",
       "path": "/api/v3/contents/generations/tasks",
@@ -320,6 +362,13 @@ export const meta = {
     }
   ],
   "relay": [
+    {
+      "incoming_path": "/v1/audio/speech",
+      "upstream_path": "/api/v3/tts/unidirectional/sse",
+      "models": ["seed-tts-2.0"],
+      "converter": "plugin",
+      "auth": { "type": "none" }
+    },
     { "incoming_path": "/v1/chat/completions", "upstream_path": "/api/v3/chat/completions" },
     { "incoming_path": "/v1/responses", "upstream_path": "/api/v3/responses" },
     { "incoming_path": "/v1/messages", "upstream_path": "/api/compatible/v1/messages" },
@@ -333,18 +382,22 @@ export const meta = {
         "type": "string",
         "title": { "en": "Upstream type", "zh": "上游类型" },
         "description": {
-          "en": "Volcengine Ark: the Base URL is Ark's (blank = https://ark.cn-beijing.volces.com). OpenAI-compatible relay: the Base URL is the root of a relay that speaks OpenAI's API; text, embeddings, the model list and images go there, Seedance video is refused.",
-          "zh": "火山方舟：Base URL 为方舟地址（留空即 https://ark.cn-beijing.volces.com）。OpenAI 兼容中转：Base URL 填兼容 OpenAI 接口的中转根地址，文本、向量、模型列表和图片都发往该地址，Seedance 视频不可用。"
+          "en": "Volcengine Ark: the Base URL is Ark's (blank = https://ark.cn-beijing.volces.com). OpenAI-compatible relay: the Base URL is the root of a relay that speaks OpenAI's API; text, embeddings, the model list and images go there, Seedance video is refused. Speech needs https://openspeech.bytedance.com and its own X-Api-Key.",
+          "zh": "火山方舟：Base URL 为方舟地址（留空即 https://ark.cn-beijing.volces.com）。OpenAI 兼容中转：Base URL 填兼容 OpenAI 接口的中转根地址，文本、向量、模型列表和图片都发往该地址，Seedance 视频不可用。豆包语音单独使用 https://openspeech.bytedance.com 和新版 X-Api-Key。"
         },
-        "enum": ["ark", "openai"],
-        "enumTitles": [{"en": "Volcengine Ark", "zh": "火山方舟"},{"en": "OpenAI-compatible relay", "zh": "OpenAI 兼容中转"}],
+        "enum": ["ark", "openai", "speech"],
+        "enumTitles": [
+          { "en": "Volcengine Ark", "zh": "火山方舟" },
+          { "en": "OpenAI-compatible relay", "zh": "OpenAI 兼容中转" },
+          { "en": "Doubao Speech", "zh": "豆包语音" }
+        ],
         "default": "ark"
       }
     }
   },
   "keyHint": {
-    "en": "Volcengine Ark API key, or the relay's key when Upstream type is OpenAI-compatible relay",
-    "zh": "火山方舟 API Key；上游类型为 OpenAI 兼容中转时填中转的 Key"
+    "en": "Volcengine Speech X-Api-Key, Ark API key, or the relay's key when Upstream type is OpenAI-compatible relay",
+    "zh": "语音 X-Api-Key 或火山方舟 API Key；上游类型为 OpenAI 兼容中转时填中转的 Key"
   }
 };
 
@@ -409,7 +462,7 @@ export const IMAGE_MODELS = {
   },
 };
 
-export const MODEL_IDS = [].concat(TEXT_MODELS, EMBEDDING_MODELS, Object.keys(IMAGE_MODELS), Object.keys(VIDEO_MODELS));
+export const MODEL_IDS = [].concat(TEXT_MODELS, EMBEDDING_MODELS, Object.keys(IMAGE_MODELS), Object.keys(VIDEO_MODELS), ["seed-tts-2.0-native","volc.seedasr.auc","volc.bigasr.auc","seed-tts-2.0"]);
 
 const SEEDANCE_RESOLUTIONS = ["480p", "720p", "1080p", "4k"];
 const DEFAULT_VIDEO_PROFILE = { resolutions: SEEDANCE_RESOLUTIONS, maxDuration: 30, videoInput: true };
@@ -606,6 +659,7 @@ function bearer(ctx) {
 // The channel setting: Ark's own API, or an OpenAI-compatible relay.
 export function upstreamType(ctx) {
   const config = isObject(ctx && ctx.config) ? ctx.config : {};
+  if (config.upstreamType === "speech") return "speech";
   return config.upstreamType === "openai" ? "openai" : "ark";
 }
 
@@ -900,7 +954,124 @@ function imageUsage(body, profile) {
 
 const ERROR_CODES = { 400: "InvalidParameter", 401: "AuthenticationError", 403: "AccessDenied", 404: "NotFound", 408: "RequestTimeout", 413: "InvalidParameter", 429: "AccountRateLimitExceeded" };
 
+export const TTS = "seed-tts-2.0";
+export const TTS_NATIVE = TTS + "-native";
+const SYNTH = "/api/v3/tts/unidirectional";
+function speechBody(ctx) {
+  if (!ctx.body || ctx.body.kind !== "json" || !isObject(ctx.body.value)) fail("JSON body required");
+  return ctx.body.value;
+}
+function validateSpeechUser(user) {
+  if (user === undefined) return;
+  if (!isObject(user) || typeof user.uid !== "string" || !user.uid.trim()) fail("invalid user.uid");
+  allowedFields(user,["uid"]);
+}
+function validateTTS(body) {
+  validateSpeechUser(body.user);
+  allowedFields(body, ["model", "user", "req_params"]);
+  const r = body.req_params;
+  if (!isObject(r) || typeof r.text !== "string" || !r.text.trim() || typeof r.speaker !== "string" || !r.speaker.trim()) fail("text and speaker required");
+  allowedFields(r, ["text", "speaker", "audio_params"]);
+  const a = r.audio_params;
+  if (!isObject(a) || !["mp3", "pcm", "ogg_opus"].includes(a.format)) fail("invalid audio_params.format");
+  allowedFields(a, ["format", "sample_rate", "speech_rate", "loudness_rate"]);
+  for (const k of ["sample_rate", "speech_rate", "loudness_rate"]) if (a[k] !== undefined && !Number.isInteger(a[k])) fail("invalid " + k);
+  return Array.from(r.text).length;
+}
+function speechHeaders(ctx, resource, id) {
+  if (!ctx.apiKey) fail("missing speech key");
+  return {"Content-Type":"application/json", "X-Api-Key":ctx.apiKey, "X-Api-Resource-Id":resource, "X-Api-Request-Id":id};
+}
+function speechPost(ctx, resource, path, body) {
+  const middle = viaGateway(ctx);
+  if (speechMismatch(ctx) || middle === (upstreamType(ctx) === "speech")) fail("wrong speech channel");
+  if (ctx.upstreamModel && ctx.upstreamModel !== ctx.model) fail("speech model remapping disabled");
+  if (ctx.requestBody.user) body.user = ctx.requestBody.user;
+  const headers = middle ? {"Content-Type":"application/json", Authorization:bearer(ctx)} : speechHeaders(ctx, resource, utils.uuid());
+  return {method:"POST",url:middle ? mediaRoot(ctx) + path : SPEECH_BASE + path,headers,
+    body:middle ? Object.assign({model:resource},body) : body};
+}
+function ttsEvent(event, previous) {
+  const item = JSON.parse(event.data);
+  const state = Object.assign({},previous);
+  if (item.code === 0) {
+    if (typeof item.data === "string" && item.data.length) state.audio = true;
+  } else if (item.code === 20000000 && state.audio) {
+    state.code = item.code;
+    const words = item.usage && item.usage.text_words;
+    if (Number.isSafeInteger(words) && words > 0) state.usage = {text_words:words};
+  } else return {state:{failed:true},done:true};
+  return {state,done:state.code === 20000000};
+}
+function ttsTask(ctx) {
+  return ctx.model === TTS_NATIVE || ctx.action === "synthesize";
+}
+export const ASR = ["volc.seedasr.auc", "volc.bigasr.auc"];
+const AUC = "/api/v3/auc/bigmodel/";
+function asrTask(ctx) {
+  return ASR.includes(ctx.model) || ctx.action === "recognize";
+}
+function validateRecording(body, model) {
+  validateSpeechUser(body.user);
+  if (!ASR.includes(model) || body.model !== model) fail("invalid recording resource");
+  allowedFields(body,["model","audio","request","user"]);
+  const a = body.audio, r = body.request;
+  if (!isObject(a) || typeof a.url !== "string" || !/^https?:\/\/[^\s/]+\/\S+$/i.test(a.url) || !["wav","mp3","ogg","spx","amr","aac","m4a"].includes(a.format)) fail("audio.url and format required");
+  allowedFields(a,["url","format"]);
+  if (!isObject(r) || r.model_name !== "bigmodel") fail("request.model_name must be bigmodel");
+  allowedFields(r,["model_name","enable_itn","enable_punc","enable_ddc","show_utterances"]);
+  for (const k of Object.keys(r)) if (k !== "model_name" && typeof r[k] !== "boolean") fail("invalid " + k);
+}
+function header(response, name) {
+  const h = response && response.headers || {};
+  const v = h[Object.keys(h).find(k=>k.toLowerCase() === name)];
+  return String(Array.isArray(v) ? v[0] : v || "");
+}
+function durationSeconds(body) {
+  const ms = body && body.audio_info && body.audio_info.duration;
+  return Number.isSafeInteger(ms) && ms > 0 && ms <= 18000000 ? ms / 1000 : null;
+}
+function recognitionStatus(ctx, body, response) {
+  const c = header(response,"x-api-status-code");
+  let status = "UNKNOWN";
+  if (viaGateway(ctx)) {
+    if (body && ["QUEUED","SUBMITTED","IN_PROGRESS","SUCCESS","FAILURE"].includes(body.status)) status = body.status;
+  } else if (c === "20000000") status = "SUCCESS";
+  else if (c === "20000001") status = "IN_PROGRESS";
+  else if (c === "20000002") status = "QUEUED";
+  else if (["20000003","45000001","45000002","45000131","45000132","45000151","55000031"].includes(c) || /^550\d{4,5}$/.test(c)) status = "FAILURE";
+  if (status === "SUCCESS" && (!durationSeconds(body) || !body.result || typeof body.result.text !== "string")) status = "FAILURE";
+  return status === "FAILURE" ? {status,reason:"recording recognition failed"} : {status};
+}
+function recordingView(ctx, task) {
+  const view = {task_id:task.task_id,status:task.status};
+  const b = task.data;
+  if (task.status === "SUCCESS" && durationSeconds(b) && b.result) {
+    view.audio_info = {duration:b.audio_info.duration};
+    view.result = {text:b.result.text};
+    if (Array.isArray(b.result.utterances)) view.result.utterances = b.result.utterances.map(u=>({text:u.text,start_time:u.start_time,end_time:u.end_time}));
+  }
+  return view;
+}
 export const native = {
+  recognize(ctx) {
+    const b = speechBody(ctx);
+    const model = b.model || header({headers:ctx.requestHeaders},"x-api-resource-id");
+    const body = Object.assign({},b,{model});
+    validateRecording(body,model);
+    return {kind:"submit",model,action:"recognize",requestBody:body,originTaskIds:[]};
+  },
+  recognition: recordingView,
+  synthesisResult(ctx, task) {
+    if (!task.data || task.data.failed) return {error:{message:"speech synthesis failed"}};
+    return {code:task.data.code,usage:task.data.usage};
+  },
+  synthesize(ctx) {
+    const b = speechBody(ctx);
+    if (b.model !== undefined && b.model !== TTS && b.model !== TTS_NATIVE) fail("invalid speech model");
+    validateTTS(b);
+    return {kind:"submit",model:TTS_NATIVE,action:"synthesize",requestBody:b,originTaskIds:[]};
+  },
   // Ark's own body, sent as is for Ark to check. callback_url would hand out
   // Ark's own task ids, which the gateway does not use.
   createTask: function (ctx) {
@@ -928,6 +1099,7 @@ export const native = {
   },
   // Ark's last query reply with the gateway task id.
   taskStatus: function (ctx, task) {
+    if (task.data && task.data.audio_info) return recordingView(ctx,task);
     const statusMap = { NOT_START: "queued", SUBMITTED: "queued", QUEUED: "queued", IN_PROGRESS: "running", SUCCESS: "succeeded", FAILURE: "failed" };
     const data = isObject(task.data) ? task.data : {};
     const output = Object.assign({}, data, { id: task.task_id });
@@ -990,6 +1162,25 @@ function videoAction(content) {
 }
 
 export function buildSubmitRequest(ctx) {
+  if (ctx.model === TTS || (speechModel(ctx.upstreamModel) && ctx.upstreamModel !== ctx.model)) fail("invalid speech task model");
+  if ((asrTask(ctx) && ctx.action !== "recognize") || (ttsTask(ctx) && ctx.action !== "synthesize")) fail("invalid speech action");
+  if (asrTask(ctx)) {
+    const b = ctx.requestBody;
+    validateRecording(b,ctx.model);
+    const req = speechPost(ctx,ctx.model,AUC+"submit",{audio:b.audio,request:b.request});
+    if (!viaGateway(ctx)) req.headers["X-Api-Sequence"] = "-1";
+    return req;
+  }
+  if (ttsTask(ctx)) {
+    if (ctx.model !== TTS_NATIVE) fail("invalid synthesis billing model");
+    validateTTS(ctx.requestBody);
+    const req = speechPost(ctx,TTS,SYNTH + "/sse",{req_params:ctx.requestBody.req_params});
+    req.responseType = "sse";
+    req.headers.Accept = "text/event-stream";
+    if (!viaGateway(ctx)) req.headers["X-Control-Require-Usage-Tokens-Return"] = "text_words";
+    return req;
+  }
+  requireOtherChannel(ctx);
   if (imageTask(ctx) && viaRelay(ctx)) {
     const converted = convertImage(ctx);
     if (converted.body.stream === true) fail(RELAY_IMAGE_STREAM_ERROR);
@@ -1052,6 +1243,7 @@ export function buildSubmitRequest(ctx) {
 // Ark's image stream: partial_succeeded / partial_failed per image, completed
 // with the usage, a bare error, and [DONE].
 export function parseSubmitEvent(ctx, event, previousState) {
+  if (ttsTask(ctx)) return ttsEvent(event,previousState);
   const state = previousState ? JSON.parse(JSON.stringify(previousState)) : { data: [] };
   if (trimmed(event.data) === "[DONE]") return { state: state, done: true };
   const body = JSON.parse(event.data);
@@ -1088,6 +1280,18 @@ function relayImageBody(ctx, body) {
 }
 
 export function parseSubmitResponse(ctx, resp) {
+  if (asrTask(ctx)) {
+    const middle = viaGateway(ctx);
+    const id = middle ? resp.body && resp.body.task_id : header(resp,"x-api-request-id");
+    if (!id || !/^[a-zA-Z0-9_-]+$/.test(id) || (!middle && header(resp,"x-api-status-code") !== "20000000")) fail("recording submission failed");
+    return {taskId:id,taskData:{}};
+  }
+  if (ttsTask(ctx)) {
+    if (!resp.body || !resp.body.audio || resp.body.code !== 20000000) {
+      return {taskId:ctx.publicTaskId,taskData:{failed:true},immediate:{status:"FAILURE",reason:"speech synthesis failed"}};
+    }
+    return {taskId:ctx.publicTaskId,taskData:resp.body,immediate:{status:"SUCCESS",progress:"100%"}};
+  }
   const body = imageTask(ctx) && viaRelay(ctx) ? relayImageBody(ctx, resp && resp.body) : resp && resp.body;
   if (imageTask(ctx)) {
     if (!isObject(body)) fail("invalid image generation response");
@@ -1108,6 +1312,8 @@ export function parseSubmitResponse(ctx, resp) {
 }
 
 export function extractUsage(ctx) {
+  if (asrTask(ctx)) return ctx.usagePurpose === "billing_ratios" ? null : {seconds:18000};
+  if (ttsTask(ctx)) return ctx.usagePurpose === "billing_ratios" ? null : {characters:validateTTS(ctx.requestBody)};
   if (imageTask(ctx)) {
     const facts = convertImage(ctx).facts;
     if (ctx.usagePurpose === "billing_ratios") return { image_count: facts.images_up_to_1_5k + facts.images_above_1_5k };
@@ -1137,10 +1343,17 @@ export function extractUsageOnSubmit(ctx, body) {
 }
 
 export function buildQueryRequest(ctx) {
+  if (asrTask(ctx)) {
+    if (!ASR.includes(ctx.model) || speechMismatch(ctx) || viaGateway(ctx) === (upstreamType(ctx) === "speech")) fail("invalid speech query channel");
+    if (viaGateway(ctx)) return {url:mediaRoot(ctx)+AUC+"query/"+encodeURIComponent(ctx.taskId),method:"GET",headers:{Authorization:bearer(ctx)}};
+    return {url:SPEECH_BASE+AUC+"query",method:"POST",headers:speechHeaders(ctx,ctx.model,ctx.taskId),body:{}};
+  }
+  requireOtherChannel(ctx);
   return { url: mediaRoot(ctx) + "/api/v3/contents/generations/tasks/" + encodeURIComponent(ctx.taskId), method: "GET", headers: { Accept: "application/json", Authorization: bearer(ctx) } };
 }
 
-export function parseTaskResult(ctx, body) {
+export function parseTaskResult(ctx, body, response) {
+  if (asrTask(ctx)) return recognitionStatus(ctx,body,response);
   if (!isObject(body)) return { status: "UNKNOWN", reason: "unreadable task reply" };
   if (body.status === "queued") return { status: "QUEUED", progress: "10%" };
   if (body.status === "running") return { status: "IN_PROGRESS", progress: "50%" };
@@ -1188,6 +1401,7 @@ export function listArtifacts(task) {
 // Through another New API gateway, video artifacts come from that gateway's
 // artifact endpoint with the token; images (never stored there) keep Ark's links.
 export function buildContentRequest(ctx) {
+  requireOtherChannel(ctx);
   const method = (ctx.clientRequest && ctx.clientRequest.method) || "GET";
   const key = trimmed(ctx.artifactKey);
   if (viaGateway(ctx) && !key.startsWith("image-")) {
@@ -1223,6 +1437,11 @@ export function buildContentRequest(ctx) {
 }
 
 export function extractUsageOnComplete(task, taskResult, body) {
+  if (asrTask(task)) return durationSeconds(body) ? {seconds:durationSeconds(body)} : null;
+  if (ttsTask(task)) {
+    const n = body && body.usage && body.usage.text_words;
+    return Number.isSafeInteger(n) && n > 0 ? {characters:n} : null;
+  }
   if (imageTask(task)) {
     if (!body) return null;
     return imageUsage(body, imageProfile(task));
@@ -1404,7 +1623,27 @@ function upstreamCode(parsed) {
 
 // Every text request goes to the address of its route for this Base URL; on
 // a relay, to the same OpenAI path under the relay root.
+const SPEECH_PATH = "/v1/audio/speech";
+function speechModel(id) {
+  return id === TTS || id === TTS_NATIVE || ASR.includes(id);
+}
+function checkAudio(ctx, request) {
+  if (upstreamType(ctx) !== "speech" || speechMismatch(ctx) || request.model !== TTS) fail("speech channel and seed-tts-2.0 required");
+}
+export function signRequest(ctx, request) {
+  if (speechMismatch(ctx)) fail("invalid speech Base URL");
+  if (upstreamType(ctx) !== "speech") return {};
+  if (request.url === SPEECH_BASE + SYNTH + "/sse") return {headers:{"X-Api-Key":ctx.apiKey}};
+  if ([SPEECH_BASE+AUC+"submit",SPEECH_BASE+AUC+"query"].includes(request.url)) return {};
+  fail("Speech has no model discovery API. Set speech models manually.");
+}
 export function prepareRequest(ctx, request) {
+  if (request.path === SPEECH_PATH) {
+    checkAudio(ctx, request);
+    return null;
+  }
+  if (speechModel(request.model)) fail("invalid endpoint for speech model");
+  requireOtherChannel(ctx);
   if (viaRelay(ctx)) {
     if (!TEXT_PATHS[request.path]) fail("this plugin has no relay address for " + request.path);
     return { url: relayUrl(ctx.baseUrl, request.path) };
@@ -1418,7 +1657,7 @@ const TEXT_APIS = ["chat/completions", "responses", "messages", "embeddings", "e
 // declares, plus other models Ark lists for a text or embedding API.
 export function servedModel(item) {
   const id = isObject(item) && typeof item.id === "string" ? item.id.trim() : "";
-  if (!id) return false;
+  if (!id || speechModel(id)) return false;
   if (MODEL_IDS.indexOf(id) >= 0) return true;
   if (!isObject(item.api_supported)) return !/seedream|seedance|3d|translation|router/i.test(id);
   return TEXT_APIS.some((api) => item.api_supported[api] === true);
@@ -1429,7 +1668,7 @@ export function modelListReply(response, baseUrl) {
   if (!isObject(parsed) || !Array.isArray(parsed.data)) return convertError(502, "Ark returned an unreadable model list");
   const ids = [];
   for (const item of parsed.data) {
-    if ((apiPrefix(baseUrl) ? isObject(item) && typeof item.id === "string" && item.id.trim() : servedModel(item)) && ids.indexOf(item.id.trim()) < 0) ids.push(item.id.trim());
+    if ((apiPrefix(baseUrl) ? isObject(item) && typeof item.id === "string" && item.id.trim() : servedModel(item)) && !speechModel(item.id.trim()) && ids.indexOf(item.id.trim()) < 0) ids.push(item.id.trim());
   }
   // On the default API every image and video model of the plugin is served.
   if (!apiPrefix(baseUrl)) for (const id of Object.keys(IMAGE_MODELS).concat(Object.keys(VIDEO_MODELS))) if (ids.indexOf(id) < 0) ids.push(id);
@@ -1444,7 +1683,7 @@ export function relayModelListReply(response) {
   const ids = [];
   for (const item of list) {
     const id = isObject(item) && typeof item.id === "string" ? item.id.trim() : "";
-    if (id && ids.indexOf(id) < 0) ids.push(id);
+    if (id && !speechModel(id) && ids.indexOf(id) < 0) ids.push(id);
   }
   return { body: { object: "list", data: ids.map((id) => ({ id: id, object: "model", owned_by: "openai-compatible" })) }, contentType: "application/json" };
 }
@@ -1475,6 +1714,22 @@ export function buildEmbeddingRequests(body, model) {
 }
 
 export function convertRequest(ctx, request) {
+  if (ctx.path === SPEECH_PATH) {
+    checkAudio(ctx,request);
+    const b = request.body;
+    if (!isObject(b)) fail("JSON audio input required");
+    allowedFields(b,["model","input","voice","response_format","speed","stream_format"]);
+    if (b.speed !== undefined && b.speed !== 1) fail("only normal speed supported");
+    if (b.stream_format && b.stream_format !== "audio") fail("only audio output supported");
+    const format = b.response_format || "mp3";
+    if (!["mp3","pcm"].includes(format)) fail("use mp3 or pcm");
+    const body = {req_params:{text:b.input,speaker:b.voice,audio_params:{format,sample_rate:24000}}};
+    validateTTS(body);
+    return {path:SYNTH+"/sse",body,stream:true,headers:{Accept:"text/event-stream","X-Api-Resource-Id":TTS,
+      "X-Api-Request-Id":utils.uuid(),"X-Control-Require-Usage-Tokens-Return":"text_words"},state:{format}};
+  }
+  if (speechModel(request.model)) fail("wrong speech path");
+  requireOtherChannel(ctx);
   const model = trimmed(request && request.model) || trimmed(request && request.body && request.body.model);
   if (!model) fail("model is required");
   if (ctx.path === EMBEDDINGS_PATH && viaRelay(ctx)) {
@@ -1506,6 +1761,8 @@ function embeddingStep(ctx, state, parsed) {
 }
 
 export function convertResponse(ctx, response) {
+  if (upstreamType(ctx) === "speech" && ctx.path === MODELS_PATH) return convertError(400,"Set speech models manually");
+  if (ctx.path === SPEECH_PATH) return convertError(502,"speech synthesis failed");
   const state = ctx.state || {};
   const status = response.status;
   const text = response.body !== undefined ? response.body : "";
@@ -1539,10 +1796,30 @@ export function convertResponse(ctx, response) {
 }
 
 export function convertStreamEvent(ctx, input) {
+  if (ctx.path === SPEECH_PATH) {
+    const state = ctx.state || {};
+    if (input.done && state.finished) return {};
+    const b = parseJSON(input.data);
+    if (b && b.code === 0) {
+      if (!b.data) return {state};
+      return {chunks:[{bodyBase64:b.data}],contentType:state.format === "pcm" ? "audio/pcm" : "audio/mpeg",state:{format:state.format,audio:true}};
+    }
+    if (b && b.code === 20000000 && state.audio) return {state:{finished:true}};
+    return convertError(502,"speech synthesis failed");
+  }
   return convertError(502, "this plugin does not stream " + ctx.path);
 }
 
+const SPEECH_BASE = "https://openspeech.bytedance.com";
+function speechMismatch(ctx) {
+  const url = String(ctx.baseUrl || "").replace(/\/+$/, "");
+  return upstreamType(ctx) === "speech" ? url !== SPEECH_BASE : /openspeech\.bytedance\.com/i.test(url);
+}
+function requireOtherChannel(ctx) {
+  if (upstreamType(ctx) === "speech" || speechMismatch(ctx)) fail("wrong speech channel or Base URL");
+}
 export function checkKey(ctx, key) {
+  if (speechMismatch(ctx)) return {error: "Use https://openspeech.bytedance.com only with speech"};
   const value = String(key || "").trim();
   if (!value) return { error: { en: "The key is empty.", zh: "Key 为空。" } };
   if (/\s/.test(value)) return { error: { en: "The key must not contain spaces.", zh: "Key 不能包含空格。" } };
