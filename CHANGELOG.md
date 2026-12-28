@@ -1,7 +1,7 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_ark"
-version: "1.3.0"
+version: "1.4.0"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
@@ -9,8 +9,12 @@ translations:
 
 # Changelog
 
-## [1.3.0]
+## [1.4.0]
 
 ### Added
 
-- A separate Doubao Speech channel supports HTTP synthesis, OpenAI speech output and asynchronous standard recording recognition. Native tasks settle by character or duration across two gateways.
+- Seedance 2.6 and 2.6 Flash now accept native Ark and OpenAI video requests. Each model exposes its own resolutions and reference video usage for billing.
+
+### Migration
+
+- Add both model IDs to your Ark channel and configure each expression from the README before accepting requests.

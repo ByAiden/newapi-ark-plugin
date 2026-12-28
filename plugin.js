@@ -34,7 +34,7 @@ export const meta = {
   "apiVersion": 1,
   "key": "byaiden_ark",
   "name": { "en": "Volcengine Ark", "zh": "火山方舟" },
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": {
     "en": "Ark text, embeddings, Seedream and Seedance, plus a separate Doubao Speech channel",
@@ -65,6 +65,8 @@ export const meta = {
     "doubao-seedream-5-0-pro-260628",
     "doubao-seedream-5-0-flash-260915",
     "doubao-seedream-4-0-20260415",
+    "doubao-seedance-2-6-261215",
+    "doubao-seedance-2-6-flash-261215",
     "doubao-seedance-2-5-260628",
     "doubao-seedance-2-5-flash-261115",
     "doubao-seedance-2-0-260128",
@@ -78,6 +80,50 @@ export const meta = {
   "fetchMode": "per_task",
   "submitResponseTypes": ["json", "sse"],
   "usageProfiles": [
+    {
+      "models": ["doubao-seedance-2-6-261215"],
+      "schema": {
+        "tokens": { "type": "number", "unit": "token", "description": {"en": "Billing token unit price", "zh": "计费 Token 单价"}},
+        "resolution": {
+          "enum": ["720p", "1080p", "4k"],
+          "enumLabels": { "720p": {"en": "720p", "zh": "720p"}, "1080p": {"en": "1080p", "zh": "1080p"}, "4k": {"en": "4k", "zh": "4k"}},
+          "description": { "en": "Output video resolution", "zh": "输出视频分辨率" }
+        },
+        "video_input": {
+          "enum": ["none", "video"],
+          "enumLabels": { "none": {"en": "No reference video", "zh": "无参考视频"}, "video": {"en": "With reference video", "zh": "有参考视频"}},
+          "description": { "en": "Reference video input", "zh": "参考视频输入" }
+        }
+      },
+      "examples": [
+        { "label": "720p · 5s", "facts": {"tokens": 108000, "resolution": "720p", "video_input": "none"}},
+        { "label": "1080p · 5s", "facts": {"tokens": 243000, "resolution": "1080p", "video_input": "none"}},
+        { "label": "4k · 5s", "facts": {"tokens": 972000, "resolution": "4k", "video_input": "none"}},
+        { "label": "720p · 5s (+4s reference video)", "facts": {"tokens": 194400, "resolution": "720p", "video_input": "video"}}
+      ]
+    },
+    {
+      "models": ["doubao-seedance-2-6-flash-261215"],
+      "schema": {
+        "tokens": { "type": "number", "unit": "token", "description": {"en": "Billing token unit price", "zh": "计费 Token 单价"}},
+        "resolution": {
+          "enum": ["480p", "720p", "1080p"],
+          "enumLabels": { "480p": {"en": "480p", "zh": "480p"}, "720p": {"en": "720p", "zh": "720p"}, "1080p": {"en": "1080p", "zh": "1080p"}},
+          "description": { "en": "Output video resolution", "zh": "输出视频分辨率" }
+        },
+        "video_input": {
+          "enum": ["none", "video"],
+          "enumLabels": { "none": {"en": "No reference video", "zh": "无参考视频"}, "video": {"en": "With reference video", "zh": "有参考视频"}},
+          "description": { "en": "Reference video input", "zh": "参考视频输入" }
+        }
+      },
+      "examples": [
+        { "label": "480p · 5s", "facts": {"tokens": 48038, "resolution": "480p", "video_input": "none"}},
+        { "label": "720p · 5s", "facts": {"tokens": 108000, "resolution": "720p", "video_input": "none"}},
+        { "label": "1080p · 5s", "facts": {"tokens": 243000, "resolution": "1080p", "video_input": "none"}},
+        { "label": "720p · 5s (+4s reference video)", "facts": {"tokens": 194400, "resolution": "720p", "video_input": "video"}}
+      ]
+    },
     {
       "models": ["doubao-seedance-2-5-260628", "doubao-seedance-2-0-260128"],
       "schema": {
@@ -315,6 +361,8 @@ export const meta = {
       "path": "/api/v3/contents/generations/tasks",
       "type": "submit",
       "models": [
+        "doubao-seedance-2-6-261215",
+        "doubao-seedance-2-6-flash-261215",
         "doubao-seedance-2-5-260628",
         "doubao-seedance-2-5-flash-261115",
         "doubao-seedance-2-0-260128",
@@ -353,6 +401,8 @@ export const meta = {
     {
       "name": "openai_video",
       "models": [
+        "doubao-seedance-2-6-261215",
+        "doubao-seedance-2-6-flash-261215",
         "doubao-seedance-2-5-260628",
         "doubao-seedance-2-5-flash-261115",
         "doubao-seedance-2-0-260128",
@@ -430,6 +480,8 @@ export const EMBEDDING_MODELS = ["doubao-embedding-vision-251215"];
 // resolutions, the longest output duration in seconds (duration -1 lets the
 // model pick a length up to it) and reference video input.
 export const VIDEO_MODELS = {
+  "doubao-seedance-2-6-261215": { resolutions: ["720p", "1080p", "4k"], maxDuration: 30, videoInput: true },
+  "doubao-seedance-2-6-flash-261215": { resolutions: ["480p", "720p", "1080p"], maxDuration: 30, videoInput: true },
   "doubao-seedance-2-5-260628": { resolutions: ["480p", "720p", "1080p", "4k"], maxDuration: 30, videoInput: true },
   "doubao-seedance-2-5-flash-261115": { resolutions: ["480p", "720p"], maxDuration: 30, videoInput: true },
   "doubao-seedance-2-0-260128": { resolutions: ["480p", "720p", "1080p", "4k"], maxDuration: 15, videoInput: true },

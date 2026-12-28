@@ -356,6 +356,29 @@ test("openai video request maps onto an Ark task at the Ark host", () => {
   assert.deepEqual(extractUsage(driver(intent.requestBody)), { tokens: estimateTokens(4, "480p"), resolution: "480p", video_input: "none" });
 });
 
+for (const [model, sizes, invalid] of [
+  ["doubao-seedance-2-6-261215", ["720p", "1080p", "4k"], "480p"],
+  ["doubao-seedance-2-6-flash-261215", ["480p", "720p", "1080p"], "4k"],
+]) {
+  test(model + " native and OpenAI video tiers", () => {
+    assert.ok(meta.models.includes(model));
+    const profile = meta.usageProfiles.find(p => p.models.includes(model));
+    assert.deepEqual(profile.schema.resolution.enum, sizes);
+    for (const resolution of sizes) {
+      const ctx = driver(videoDecode({model, resolution, seconds: 30, prompt: "boat"}).requestBody);
+      assert.equal(buildSubmitRequest(ctx).body.duration, 30);
+      assert.deepEqual(extractUsage(ctx), {resolution, video_input: "none", tokens: estimateTokens(30, resolution)});
+      const content = [{type:"video_url", video_url:{url:"https://x/v.mp4"}, role:"reference_video"}];
+      const ref = driver(native.createTask({body:{kind:"json", value:{model, resolution, content}}}).requestBody);
+      assert.equal(buildSubmitRequest(ref).body.duration, -1);
+      assert.equal(extractUsage(ref).video_input, "video");
+      assert.deepEqual(extractUsageOnComplete(ref, {status:"SUCCESS"}, {status:"succeeded", resolution, usage:{completion_tokens:123456}}), {resolution, tokens:123456});
+    }
+    assert.throws(() => buildSubmitRequest(driver(videoDecode({model, resolution:invalid, prompt:"boat"}).requestBody)), /resolution/);
+    for (const seconds of [3,31]) assert.throws(() => videoDecode({model, seconds, prompt:"boat"}), /seconds/);
+  });
+}
+
 test("video defaults and limits", () => {
   const plain = videoDecode({ model: VID, prompt: "x" });
   const built = buildSubmitRequest(driver(plain.requestBody));

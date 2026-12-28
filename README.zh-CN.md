@@ -11,7 +11,7 @@ locale: zh-CN
 - 文本：OpenAI Chat Completions、OpenAI Responses 和 Claude Messages，原样透传，支持流式。
 - 向量：OpenAI Embeddings，走方舟多模态向量模型（文本，以及方舟的图片、视频输入对象）。
 - 图片：OpenAI 图片接口（生成与编辑）和方舟原生图片接口，支持 Seedream 5.5、5.0 pro、5.0 flash 和 4.0。
-- 视频：OpenAI 视频接口和方舟原生任务接口，支持 Seedance 2.5、2.5 flash、2.0、2.0 fast 和 2.0 mini。
+- 视频：OpenAI 视频接口和方舟原生任务接口，支持 Seedance 2.6、2.6 Flash、2.5、2.5 flash、2.0、2.0 fast 和 2.0 mini。
 
 渠道也可以改为对接 OpenAI 兼容中转而非方舟（见“上游类型”）。
 
@@ -112,7 +112,7 @@ OpenAI 入口传官方音色 ID，返回 MP3 或 24 kHz PCM 字节，仅支持�
 | 文本 | `doubao-seed-evolving`、`doubao-seed-2-1-pro-260915`、`doubao-seed-2-1-lite-260915`、`doubao-seed-2-1-turbo-260628`、`doubao-seed-2-0-lite-260428`、`doubao-seed-2-0-mini-260428`、`doubao-seed-character-260628`、`deepseek-v4-1-flash-261017`、`deepseek-v4-1-flash-economy-261017`、`deepseek-v4-pro-ga-260813`、`deepseek-v4-flash-ga-260731`、`glm-5-3-flash-260828`、`glm-5-2-260617`、`kimi-k3-1-pro-261024`，以及按名称加入的其他文本模型 |
 | 向量 | `doubao-embedding-vision-251215` |
 | 图片 | `doubao-seedream-5-5-261028`、`doubao-seedream-5-0-pro-260628`、`doubao-seedream-5-0-flash-260915`、`doubao-seedream-4-0-20260415` |
-| 视频 | `doubao-seedance-2-5-260628`、`doubao-seedance-2-5-flash-261115`、`doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`、`doubao-seedance-2-0-mini-260615` |
+| 视频 | `doubao-seedance-2-6-261215`、`doubao-seedance-2-6-flash-261215`、`doubao-seedance-2-5-260628`、`doubao-seedance-2-5-flash-261115`、`doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`、`doubao-seedance-2-0-mini-260615` |
 
 | 接口 | 模型 |
 | --- | --- |
@@ -151,6 +151,8 @@ OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时�
 
 | 模型 | 分辨率 | 时长（秒） |
 | --- | --- | --- |
+| `doubao-seedance-2-6-261215` | 720p、1080p、4k | 4 到 30，或 -1 |
+| `doubao-seedance-2-6-flash-261215` | 480p、720p、1080p | 4 到 30，或 -1 |
 | `doubao-seedance-2-5-260628` | 480p、720p、1080p、4k | 4 到 30，或 -1 |
 | `doubao-seedance-2-5-flash-261115` | 480p、720p | 4 到 30，或 -1 |
 | `doubao-seedance-2-0-260128` | 480p、720p、1080p、4k | 4 到 15，或 -1 |
@@ -173,6 +175,8 @@ OpenAI 字段：`prompt`、`seconds`（或 `duration`；`-1` 由模型决定时�
 | `doubao-seedream-5-0-pro-260628` | `u("layer_decomposition") == true ? tier("layers", u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3) : tier("base", u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6 + u("input_images") * 0.02)` |
 | `doubao-seedream-5-0-flash-260915` | `tier("base", u("images_up_to_1_5k") * 0.12 + u("images_above_1_5k") * 0.12)` |
 | `doubao-seedream-4-0-20260415` | `tier("base", u("images_up_to_1_5k") * 0.2 + u("images_above_1_5k") * 0.2)` |
+| `doubao-seedance-2-6-261215` | `u("resolution") == "4k" && u("video_input") == "video" ? tier("4k video", u("tokens") * 19 / 1000000) : u("resolution") == "4k" && u("video_input") == "none" ? tier("4k", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 46 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 77 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 42 / 1000000) : tier("720p", u("tokens") * 70 / 1000000)` |
+| `doubao-seedance-2-6-flash-261215` | `u("resolution") == "480p" && u("video_input") == "video" ? tier("480p video", u("tokens") * 19 / 1000000) : u("resolution") == "480p" && u("video_input") == "none" ? tier("480p", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 15 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 25 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 17 / 1000000) : tier("720p", u("tokens") * 28 / 1000000)` |
 | `doubao-seedance-2-5-260628` | `u("resolution") == "4k" && u("video_input") == "video" ? tier("4k video", u("tokens") * 19 / 1000000) : u("resolution") == "4k" && u("video_input") == "none" ? tier("4k", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 46 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 77 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 42 / 1000000) : u("resolution") == "720p" && u("video_input") == "none" ? tier("720p", u("tokens") * 70 / 1000000) : u("resolution") == "480p" && u("video_input") == "video" ? tier("480p video", u("tokens") * 42 / 1000000) : tier("480p", u("tokens") * 70 / 1000000)` |
 | `doubao-seedance-2-5-flash-261115` | `u("video_input") == "video" ? tier("video", u("tokens") * 28 / 1000000) : tier("base", u("tokens") * 46 / 1000000)` |
 | `doubao-seedance-2-0-260128` | `u("resolution") == "4k" && u("video_input") == "video" ? tier("4k video", u("tokens") * 16 / 1000000) : u("resolution") == "4k" && u("video_input") == "none" ? tier("4k", u("tokens") * 26 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 51 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 28 / 1000000) : u("resolution") == "720p" && u("video_input") == "none" ? tier("720p", u("tokens") * 46 / 1000000) : u("resolution") == "480p" && u("video_input") == "video" ? tier("480p video", u("tokens") * 28 / 1000000) : tier("480p", u("tokens") * 46 / 1000000)` |

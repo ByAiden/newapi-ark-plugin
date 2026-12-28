@@ -68,6 +68,12 @@ addError("seedream 5.5 rejects above 8,294,400 pixels", "buildSubmitRequest", [d
 addError("seedream 5.0 pro keeps 4,624,220 pixels", "buildSubmitRequest", [drv(Object.assign({}, img, { model: "doubao-seedream-5-0-pro-260628", size: "3840x2160" }))]);
 
 // Video
+for (const [model, resolution] of [["doubao-seedance-2-6-261215", "4k"], ["doubao-seedance-2-6-flash-261215", "1080p"]]) {
+  const ctx = drv({model, prompt: "a boat", seconds: "30", metadata: {resolution}});
+  add(model + " submit", "buildSubmitRequest", [ctx]);
+  add(model + " reserve", "extractUsage", [ctx]);
+  add(model + " settle", "extractUsageOnComplete", [ctx, {status:"SUCCESS"}, {status:"succeeded", resolution, usage:{completion_tokens:123456}}]);
+}
 const vid = { model: "doubao-seedance-2-0-mini-260615", prompt: "a boat", seconds: "4", images: ["https://x/a.png"], metadata: { resolution: "480p" } };
 add("seedance request on a prefixed channel goes to the host", "buildSubmitRequest", [drv(vid, { baseUrl: PREFIXED })]);
 add("seedance reservation", "extractUsage", [drv(vid)]);

@@ -13,7 +13,7 @@ Serves Volcengine Ark (火山方舟) text, embedding, Seedream image and Seedanc
 - Text: OpenAI chat completions, OpenAI Responses and Claude Messages, passed through unchanged, streaming included.
 - Embeddings: OpenAI embeddings on Ark's multimodal embedding model (text, and Ark's image or video input objects).
 - Images: OpenAI images (generations and edits) and Ark's own image endpoint, for Seedream 5.5, 5.0 pro, 5.0 flash and 4.0.
-- Video: OpenAI videos and Ark's own task endpoints, for Seedance 2.5, 2.5 flash, 2.0, 2.0 fast and 2.0 mini.
+- Video: OpenAI videos and Ark's own task endpoints, for Seedance 2.6, 2.6 Flash, 2.5, 2.5 flash, 2.0, 2.0 fast and 2.0 mini.
 
 The channel can also point at an OpenAI-compatible relay instead of Ark (see Upstream type).
 
@@ -114,7 +114,7 @@ On a relay, text and embeddings are billed from the usage the relay reports, as 
 | Text | `doubao-seed-evolving`, `doubao-seed-2-1-pro-260915`, `doubao-seed-2-1-lite-260915`, `doubao-seed-2-1-turbo-260628`, `doubao-seed-2-0-lite-260428`, `doubao-seed-2-0-mini-260428`, `doubao-seed-character-260628`, `deepseek-v4-1-flash-261017`, `deepseek-v4-1-flash-economy-261017`, `deepseek-v4-pro-ga-260813`, `deepseek-v4-flash-ga-260731`, `glm-5-3-flash-260828`, `glm-5-2-260617`, `kimi-k3-1-pro-261024`, and any other text model added by name |
 | Embeddings | `doubao-embedding-vision-251215` |
 | Images | `doubao-seedream-5-5-261028`, `doubao-seedream-5-0-pro-260628`, `doubao-seedream-5-0-flash-260915`, `doubao-seedream-4-0-20260415` |
-| Video | `doubao-seedance-2-5-260628`, `doubao-seedance-2-5-flash-261115`, `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` |
+| Video | `doubao-seedance-2-6-261215`, `doubao-seedance-2-6-flash-261215`, `doubao-seedance-2-5-260628`, `doubao-seedance-2-5-flash-261115`, `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` |
 
 | Endpoint | Models |
 | --- | --- |
@@ -153,6 +153,8 @@ OpenAI fields: `prompt`, `seconds` (or `duration`; `-1` lets the model choose), 
 
 | Model | Resolutions | Seconds |
 | --- | --- | --- |
+| `doubao-seedance-2-6-261215` | 720p, 1080p, 4k | 4 to 30, or -1 |
+| `doubao-seedance-2-6-flash-261215` | 480p, 720p, 1080p | 4 to 30, or -1 |
 | `doubao-seedance-2-5-260628` | 480p, 720p, 1080p, 4k | 4 to 30, or -1 |
 | `doubao-seedance-2-5-flash-261115` | 480p, 720p | 4 to 30, or -1 |
 | `doubao-seedance-2-0-260128` | 480p, 720p, 1080p, 4k | 4 to 15, or -1 |
@@ -175,6 +177,8 @@ Images and video are billed as tasks. Images: `images_up_to_1_5k` and `images_ab
 | `doubao-seedream-5-0-pro-260628` | `u("layer_decomposition") == true ? tier("layers", u("images_up_to_1_5k") * 0.15 + u("images_above_1_5k") * 0.3) : tier("base", u("images_up_to_1_5k") * 0.3 + u("images_above_1_5k") * 0.6 + u("input_images") * 0.02)` |
 | `doubao-seedream-5-0-flash-260915` | `tier("base", u("images_up_to_1_5k") * 0.12 + u("images_above_1_5k") * 0.12)` |
 | `doubao-seedream-4-0-20260415` | `tier("base", u("images_up_to_1_5k") * 0.2 + u("images_above_1_5k") * 0.2)` |
+| `doubao-seedance-2-6-261215` | `u("resolution") == "4k" && u("video_input") == "video" ? tier("4k video", u("tokens") * 19 / 1000000) : u("resolution") == "4k" && u("video_input") == "none" ? tier("4k", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 46 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 77 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 42 / 1000000) : tier("720p", u("tokens") * 70 / 1000000)` |
+| `doubao-seedance-2-6-flash-261215` | `u("resolution") == "480p" && u("video_input") == "video" ? tier("480p video", u("tokens") * 19 / 1000000) : u("resolution") == "480p" && u("video_input") == "none" ? tier("480p", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 15 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 25 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 17 / 1000000) : tier("720p", u("tokens") * 28 / 1000000)` |
 | `doubao-seedance-2-5-260628` | `u("resolution") == "4k" && u("video_input") == "video" ? tier("4k video", u("tokens") * 19 / 1000000) : u("resolution") == "4k" && u("video_input") == "none" ? tier("4k", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 46 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 77 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 42 / 1000000) : u("resolution") == "720p" && u("video_input") == "none" ? tier("720p", u("tokens") * 70 / 1000000) : u("resolution") == "480p" && u("video_input") == "video" ? tier("480p video", u("tokens") * 42 / 1000000) : tier("480p", u("tokens") * 70 / 1000000)` |
 | `doubao-seedance-2-5-flash-261115` | `u("video_input") == "video" ? tier("video", u("tokens") * 28 / 1000000) : tier("base", u("tokens") * 46 / 1000000)` |
 | `doubao-seedance-2-0-260128` | `u("resolution") == "4k" && u("video_input") == "video" ? tier("4k video", u("tokens") * 16 / 1000000) : u("resolution") == "4k" && u("video_input") == "none" ? tier("4k", u("tokens") * 26 / 1000000) : u("resolution") == "1080p" && u("video_input") == "video" ? tier("1080p video", u("tokens") * 31 / 1000000) : u("resolution") == "1080p" && u("video_input") == "none" ? tier("1080p", u("tokens") * 51 / 1000000) : u("resolution") == "720p" && u("video_input") == "video" ? tier("720p video", u("tokens") * 28 / 1000000) : u("resolution") == "720p" && u("video_input") == "none" ? tier("720p", u("tokens") * 46 / 1000000) : u("resolution") == "480p" && u("video_input") == "video" ? tier("480p video", u("tokens") * 28 / 1000000) : tier("480p", u("tokens") * 46 / 1000000)` |
