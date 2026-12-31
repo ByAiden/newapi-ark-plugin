@@ -160,7 +160,9 @@ OpenAI fields: `prompt`, `seconds` (or `duration`; `-1` lets the model choose), 
 | `doubao-seedance-2-0-260128` | 480p, 720p, 1080p, 4k | 4 to 15, or -1 |
 | `doubao-seedance-2-0-fast-260128`, `doubao-seedance-2-0-mini-260615` | 480p, 720p | 4 to 15, or -1 |
 
-- The resolution is always sent (720p when the request names none) so the reservation matches what Ark renders. A request without a duration sends 5 seconds, or -1 when it carries an input video (Ark may treat it as a video edit, which only accepts -1); -1 reserves the longest duration. Reference video requests reserve additional input seconds and settle on actual usage.
+- The plugin always sends a resolution (default 720p). If the request omits the duration, it sends 5 seconds, or `-1` with video input (Ark may treat this as a video edit, which only accepts `-1`). An explicit `-1` reserves the maximum output duration.
+- With **reference videos**, the plugin does not probe URLs for duration. It reserves the model’s maximum duration once for all inputs combined (30 seconds for the Seedance 2.5 and 2.6 families, 15 for 2.0).
+  For example, requesting 15 seconds of output from Seedance 2.5 with a reference video reserves tokens for 30 + 15 = 45 seconds. The output duration sent to Ark remains 15 seconds. Successful tasks settle on Ark’s `usage.completion_tokens`, subject to [Ark’s minimum token usage for video inputs](https://docs.volcengine.com/docs/ark/model-pricing?lang=en).
 - Downloads go through `GET /v1/videos/{id}/content`; Ark's links are signed and expire after 24 hours.
 
 ## Billing
