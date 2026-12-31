@@ -391,6 +391,23 @@ test("video defaults and limits", () => {
   assert.equal(extractUsage(driver(plain.requestBody, { usagePurpose: "billing_ratios" })), null);
 });
 
+test("Seedance 2.5 reserves one input allowance across reference videos and settles on reported usage", () => {
+  const model = "doubao-seedance-2-5-260628";
+  const refs = ["a", "b"].map(id => ({
+    type: "video_url", role: "reference_video", video_url: { url: `https://example.invalid/${id}.mp4` },
+  }));
+  for (const content of [refs.slice(0, 1), refs]) {
+    const { requestBody } = videoDecode({
+      model, prompt: "海边日落", size: "480p", seconds: 15, metadata: { ratio: "adaptive", content },
+    });
+    const ctx = driver(requestBody);
+    assert.equal(buildSubmitRequest(ctx).body.duration, 15);
+    assert.deepEqual(extractUsage(ctx), { tokens: estimateTokens(30 + 15, "480p"), resolution: "480p", video_input: "video" });
+    const receipt = { status: "succeeded", usage: { completion_tokens: 288225 } };
+    assert.deepEqual(extractUsageOnComplete(ctx, { status: "SUCCESS" }, receipt), { tokens: 288225 });
+  }
+});
+
 test("native Ark task body passes through with explicit resolution", () => {
   const body = { model: "doubao-seedance-2-5-260628", content: [{ type: "text", text: "x" }, { type: "video_url", video_url: { url: "https://x/v.mp4" }, role: "reference_video" }], duration: 5, ratio: "16:9" };
   const intent = native.createTask(deepFreeze({ body: { kind: "json", value: body } }));
